@@ -13,7 +13,10 @@ try:
 except ImportError:
     onnxruntime = None
 
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None  # type: ignore
 import numpy as np
 from PIL import Image, ImageOps
 from sqlalchemy.orm import Session, joinedload
@@ -160,6 +163,8 @@ def preprocess_and_detect_valve_cv2(bgr: np.ndarray) -> Dict[str, Any]:
     - Text-region / nameplate candidate box detection via morphological gradient
     - Annotated diagnostic overlay + best nameplate ROI crop
     """
+    if cv2 is None:
+        raise RuntimeError("OpenCV (cv2) is not available in this server runtime.")
     h, w = bgr.shape[:2]
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
 

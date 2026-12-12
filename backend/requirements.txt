@@ -12,7 +12,8 @@ openpyxl>=3.1.2
 qrcode>=7.4.2
 pillow>=10.2.0
 numpy>=2.0.0
-opencv-python>=5.0.0
+opencv-python-headless>=4.10.0; sys_platform == "linux"
+opencv-python>=5.0.0; sys_platform != "linux"
 rapidocr-onnxruntime>=1.2.3
 onnxruntime>=1.20.0
 pytest>=8.0.0
