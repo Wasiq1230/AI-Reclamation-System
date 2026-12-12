@@ -1,5 +1,6 @@
 import os
 import time
+import json
 import base64
 from datetime import datetime
 from typing import List, Optional
@@ -16,6 +17,7 @@ from backend.app.models.organization import Department
 from backend.app.schemas.technical import ValvePhotoOut
 from backend.app.services.auth import get_current_user, require_roles
 from backend.app.services.audit_service import record_audit_log
+from backend.app.services.vision_service import analyze_valve_photo
 
 router = APIRouter(tags=["Valve Photos & Visual Work Evidence"])
 
@@ -37,6 +39,9 @@ def format_photo_out(photo: ValvePhoto) -> dict:
         "file_size": photo.file_size,
         "content_type": photo.content_type,
         "image_data_url": photo.image_data_url,
+        "ai_analysis_json": photo.ai_analysis_json,
+        "ai_severity_score": photo.ai_severity_score,
+        "ai_detected_defects": photo.ai_detected_defects,
         "taken_at": photo.taken_at,
         "uploaded_by_id": photo.uploaded_by_id,
         "created_at": photo.created_at,
@@ -69,7 +74,8 @@ async def upload_valve_photo(
     if not job:
         raise HTTPException(status_code=404, detail="Reclamation job not found")
 
-    ext = os.path.splitext(file.filename)[1].lower()
+    raw_filename = os.path.basename(file.filename or "valve_photo.jpg")
+    ext = os.path.splitext(raw_filename)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
@@ -103,7 +109,7 @@ async def upload_valve_photo(
 
     # Secure storage file path
     timestamp_prefix = int(time.time() * 1000)
-    safe_clean_filename = f"{job.tracking_id}_{final_stage}_{timestamp_prefix}_{file.filename}"
+    safe_clean_filename = f"{job.tracking_id}_{final_stage}_{timestamp_prefix}_{raw_filename}"
     file_dest = os.path.join(settings.PHOTOS_DIR, safe_clean_filename)
 
     file_size = 0
@@ -131,6 +137,34 @@ async def upload_valve_photo(
             except Exception:
                 dt_taken = datetime.utcnow()
 
+    # Run real Computer Vision + optional Gemini Vision surface analysis on the photo
+    prior_before = None
+    if final_stage == "AFTER":
+        prev_photo = (
+            db.query(ValvePhoto)
+            .filter(ValvePhoto.job_id == job_id, ValvePhoto.stage == "BEFORE", ValvePhoto.ai_analysis_json.isnot(None))
+            .order_by(ValvePhoto.created_at.desc())
+            .first()
+        )
+        if prev_photo and prev_photo.ai_analysis_json:
+            try:
+                prior_before = json.loads(prev_photo.ai_analysis_json)
+            except Exception:
+                prior_before = None
+
+    cv_result = {"ai_analysis_json": None, "ai_severity_score": None, "ai_detected_defects": None}
+    try:
+        cv_result = analyze_valve_photo(
+            image_bytes=content,
+            stage=final_stage,
+            content_type=content_type_str,
+            valve_description=job.valve_description or "",
+            prior_before_analysis=prior_before,
+            db=db,
+        )
+    except Exception as cv_err:
+        print("Vision CV inspection notice:", cv_err)
+
     valve_photo = ValvePhoto(
         job_id=job_id,
         stage=final_stage,
@@ -140,11 +174,14 @@ async def upload_valve_photo(
         performed_by_name=resolved_tech_name,
         department_id=department_id,
         department_name=resolved_dept_name,
-        file_name=file.filename,
+        file_name=raw_filename,
         file_path=file_dest,
         file_size=file_size,
         content_type=content_type_str,
         image_data_url=b64_data_url,
+        ai_analysis_json=cv_result.get("ai_analysis_json"),
+        ai_severity_score=cv_result.get("ai_severity_score"),
+        ai_detected_defects=cv_result.get("ai_detected_defects"),
         taken_at=dt_taken,
         uploaded_by_id=current_user.id
     )

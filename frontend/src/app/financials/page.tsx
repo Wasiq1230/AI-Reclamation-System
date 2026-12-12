@@ -296,7 +296,7 @@ export default function ReclamationRecordsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Reclamation Records Registry"
@@ -357,32 +357,32 @@ export default function ReclamationRecordsPage() {
       )}
 
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="p-3.5 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-1">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
+        <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1">
           <span className="text-[10px] font-mono uppercase text-slate-400 block">Total Records</span>
           <div className="text-xl font-bold font-mono text-slate-900">{stats.total}</div>
           <span className="text-[10px] text-slate-400 block">All registered jobs</span>
         </div>
 
-        <div className="p-3.5 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-1">
+        <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1">
           <span className="text-[10px] font-mono uppercase text-slate-400 block">Completed</span>
           <div className="text-xl font-bold font-mono text-emerald-800">{stats.completed}</div>
           <span className="text-[10px] text-slate-400 block">Ready or delivered</span>
         </div>
 
-        <div className="p-3.5 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-1">
+        <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1">
           <span className="text-[10px] font-mono uppercase text-slate-400 block">In Progress</span>
           <div className="text-xl font-bold font-mono text-slate-800">{stats.inProgress}</div>
           <span className="text-[10px] text-slate-400 block">Active reclamation</span>
         </div>
 
-        <div className="p-3.5 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-1">
+        <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1">
           <span className="text-[10px] font-mono uppercase text-slate-400 block">Certificates Ready</span>
           <div className="text-xl font-bold font-mono text-emerald-700">{stats.certGenerated}</div>
           <span className="text-[10px] text-slate-400 block">QF-003 generated</span>
         </div>
 
-        <div className="p-3.5 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-1 col-span-2 sm:col-span-1">
+        <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1 col-span-2 sm:col-span-1">
           <span className="text-[10px] font-mono uppercase text-slate-400 block">Pending Certs</span>
           <div className="text-xl font-bold font-mono text-amber-700">{stats.certPending}</div>
           <span className="text-[10px] text-slate-400 block">Awaiting certification</span>
@@ -390,10 +390,10 @@ export default function ReclamationRecordsPage() {
       </div>
 
       {/* Main Table Card */}
-      <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
         {/* Toolbar & Filters */}
-        <div className="p-3.5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-slate-50/50">
-          <div className="relative min-w-[240px]">
+        <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-slate-50/50">
+          <div className="relative w-full lg:w-72">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 sm:top-2.5" />
             <input
               type="text"
@@ -501,7 +501,7 @@ export default function ReclamationRecordsPage() {
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       {renderJobStatusBadge(item.job_status)}
                       {item.priority === "EMERGENCY" && (
-                        <span className="text-[9px] px-2 py-0.5 rounded bg-rose-600 text-white font-mono font-bold uppercase animate-pulse">
+                        <span className="text-[9px] px-2 py-0.5 rounded bg-rose-600 text-white font-mono font-bold uppercase">
                           EMERGENCY
                         </span>
                       )}
@@ -639,7 +639,7 @@ export default function ReclamationRecordsPage() {
                             {item.tracking_id}
                           </Link>
                           {item.priority === "EMERGENCY" && (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-600 text-white font-mono font-bold uppercase animate-pulse">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-mono font-bold uppercase">
                               EMERGENCY
                             </span>
                           )}

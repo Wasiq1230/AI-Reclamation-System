@@ -19,7 +19,8 @@ import {
   LogOut,
   ChevronRight,
   ExternalLink,
-  RefreshCw
+  RefreshCw,
+  Cpu
 } from "lucide-react";
 import { registerCloseHandler } from "@/lib/modalRegistry";
 import { getStoredUser, removeAuthToken, api } from "@/lib/api";
@@ -30,6 +31,12 @@ interface MobileDrawerProps {
 }
 
 const moreItems = [
+  {
+    category: "Operations Intelligence",
+    items: [
+      { label: "Priority & Copilot", href: "/automation", icon: Cpu, desc: "Priority Queue, ROI & Engineering Copilot" },
+    ],
+  },
   {
     category: "Quality & Media",
     items: [
@@ -86,7 +93,7 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end">
+    <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200"

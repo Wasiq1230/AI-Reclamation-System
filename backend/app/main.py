@@ -20,6 +20,7 @@ from backend.app.routers import (
     financials,
     audit,
     photos,
+    automation,
     settings as sys_settings
 )
 
@@ -59,6 +60,61 @@ def on_startup():
             cols = [r[1] for r in conn.execute(text("PRAGMA table_info(reclamation_jobs)")).fetchall()]
             if "operation_categories" not in cols:
                 conn.execute(text("ALTER TABLE reclamation_jobs ADD COLUMN operation_categories TEXT"))
+            new_job_cols = [
+                ("wall_thickness_nominal_mm", "FLOAT"),
+                ("wall_thickness_measured_mm", "FLOAT"),
+                ("wall_thickness_loss_pct", "FLOAT"),
+                ("seat_pitting_depth_mm", "FLOAT"),
+                ("stem_runout_mm", "FLOAT"),
+                ("leakage_severity", "VARCHAR(30) DEFAULT 'NONE'"),
+                ("operating_temp_c", "FLOAT"),
+                ("operating_pressure_psi", "FLOAT"),
+                ("ai_priority_score", "FLOAT DEFAULT 35.0"),
+                ("ai_priority_reasoning", "TEXT"),
+                ("ai_recommended_operations", "TEXT"),
+                ("ai_estimated_hours", "FLOAT"),
+                ("ai_condemn_recommended", "BOOLEAN DEFAULT 0"),
+                ("ai_condemn_reason", "TEXT"),
+                ("ai_estimated_repair_cost", "FLOAT"),
+                ("ai_new_valve_cost", "FLOAT"),
+                ("auto_priority_enabled", "BOOLEAN DEFAULT 1"),
+                ("ai_last_evaluated_at", "DATETIME"),
+            ]
+            for col_name, col_def in new_job_cols:
+                if col_name not in cols:
+                    conn.execute(text(f"ALTER TABLE reclamation_jobs ADD COLUMN {col_name} {col_def}"))
+
+            # Check inspection_records, pressure_tests, and valve_photos columns
+            insp_cols = [r[1] for r in conn.execute(text("PRAGMA table_info(inspection_records)")).fetchall()]
+            for col_name, col_def in [
+                ("wall_thickness_measured_mm", "FLOAT"),
+                ("seat_pitting_depth_mm", "FLOAT"),
+                ("stem_runout_mm", "FLOAT"),
+                ("leakage_severity", "VARCHAR(30)"),
+                ("ai_severity_score", "FLOAT"),
+            ]:
+                if col_name not in insp_cols:
+                    conn.execute(text(f"ALTER TABLE inspection_records ADD COLUMN {col_name} {col_def}"))
+
+            pt_cols = [r[1] for r in conn.execute(text("PRAGMA table_info(pressure_tests)")).fetchall()]
+            for col_name, col_def in [
+                ("required_standard_pressure", "FLOAT"),
+                ("required_min_duration_minutes", "INTEGER"),
+                ("measured_pressure_drop_psi", "FLOAT DEFAULT 0.0"),
+                ("compliance_status", "VARCHAR(40)"),
+                ("compliance_notes", "TEXT"),
+            ]:
+                if col_name not in pt_cols:
+                    conn.execute(text(f"ALTER TABLE pressure_tests ADD COLUMN {col_name} {col_def}"))
+
+            vp_cols = [r[1] for r in conn.execute(text("PRAGMA table_info(valve_photos)")).fetchall()]
+            for col_name, col_def in [
+                ("ai_analysis_json", "TEXT"),
+                ("ai_severity_score", "FLOAT"),
+                ("ai_detected_defects", "TEXT"),
+            ]:
+                if col_name not in vp_cols:
+                    conn.execute(text(f"ALTER TABLE valve_photos ADD COLUMN {col_name} {col_def}"))
 
             # Check certificates columns
             cert_cols = [r[1] for r in conn.execute(text("PRAGMA table_info(certificates)")).fetchall()]
@@ -80,6 +136,15 @@ def on_startup():
                 conn.execute(text("ALTER TABLE certificates ADD COLUMN digital_signature_date DATETIME"))
             if "signed_by_name" not in cert_cols:
                 conn.execute(text("ALTER TABLE certificates ADD COLUMN signed_by_name VARCHAR(100)"))
+
+            # Sync stale single-column unique index on certificates.certificate_number with (certificate_number, revision_number)
+            cert_indexes = conn.execute(text("PRAGMA index_list(certificates)")).fetchall()
+            for idx_row in cert_indexes:
+                if idx_row[1] == "ix_certificates_certificate_number" and idx_row[2] == 1:
+                    conn.execute(text("DROP INDEX ix_certificates_certificate_number"))
+                    conn.execute(text("CREATE INDEX ix_certificates_certificate_number ON certificates (certificate_number)"))
+                    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_cert_number_revision ON certificates (certificate_number, revision_number)"))
+                    break
 
             # Check work_entries columns
             we_cols = [r[1] for r in conn.execute(text("PRAGMA table_info(work_entries)")).fetchall()]
@@ -125,6 +190,20 @@ def on_startup():
 
     seed_database()
 
+    # Backfill AI priority scores for pre-existing jobs if not yet evaluated
+    try:
+        from backend.app.database import SessionLocal
+        from backend.app.models.job import ReclamationJob
+        from backend.app.services.ai_engine import apply_ai_to_job
+        with SessionLocal() as db:
+            unevaluated = db.query(ReclamationJob).filter(ReclamationJob.ai_last_evaluated_at.is_(None)).all()
+            if unevaluated:
+                for j in unevaluated:
+                    apply_ai_to_job(j, db=db, respect_manual_priority=True, use_llm=False)
+                db.commit()
+    except Exception as e:
+        print("AI backfill notice:", e)
+
 # Health Checks
 @app.get("/health", tags=["Health"])
 @app.get("/api/health", tags=["Health"])
@@ -148,6 +227,7 @@ app.include_router(reports.router, prefix=settings.API_PREFIX)
 app.include_router(financials.router, prefix=settings.API_PREFIX)
 app.include_router(audit.router, prefix=settings.API_PREFIX)
 app.include_router(photos.router, prefix=settings.API_PREFIX)
+app.include_router(automation.router, prefix=settings.API_PREFIX)
 app.include_router(sys_settings.router, prefix=settings.API_PREFIX)
 
 if __name__ == "__main__":

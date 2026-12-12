@@ -1,15 +1,79 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f3f6fa;
+  /* Color Palette Tokens */
+  --background: #ffffff;
   --foreground: #0f172a;
   --sidebar-bg: #061020;
   --sidebar-border: #131f37;
   --card: #ffffff;
+  --surface-subtle: #fafbfc;
   --brand-green: #059669;
   --brand-green-hover: #047857;
   --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-secondary: #334155;
   --text-muted: #64748b;
+
+  /* Layout & Spacing Scale */
+  --container-wide: 80rem;
+  --container-medium: 72rem;
+  --container-form: 64rem;
+  --page-pad-sm: 1rem;
+  --page-pad-md: 1.5rem;
+  --page-pad-lg: 2rem;
+  --section-gap: 1.5rem;
+  --card-pad: 1.25rem;
+
+  /* Radii & Elevation */
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --shadow-card: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-popover: 0 10px 25px -5px rgba(15, 23, 42, 0.1);
+
+  /* Component Dimensions & Motion */
+  --control-height: 2.25rem;
+  --control-height-touch: 2.5rem;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@layer components {
+  .ffc-page {
+    width: 100%;
+    max-width: var(--container-wide);
+    margin-inline: auto;
+    padding: var(--page-pad-sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
+  }
+  .ffc-page-form {
+    width: 100%;
+    max-width: var(--container-form);
+    margin-inline: auto;
+    padding: var(--page-pad-sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
+  }
+  @media (min-width: 640px) {
+    .ffc-page,
+    .ffc-page-form {
+      padding: var(--page-pad-md);
+    }
+  }
+  @media (min-width: 1024px) {
+    .ffc-page,
+    .ffc-page-form {
+      padding: var(--page-pad-lg);
+    }
+  }
+  .ffc-card {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 html {

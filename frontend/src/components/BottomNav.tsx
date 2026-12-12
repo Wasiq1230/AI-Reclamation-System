@@ -16,7 +16,7 @@ export default function BottomNav() {
   const pathname = usePathname();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  if (pathname === "/login") return null;
+  if (pathname === "/login" || pathname === "/register" || pathname === "/forgot-password") return null;
 
   const navItems = [
     { label: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -29,7 +29,7 @@ export default function BottomNav() {
     <>
       <nav
         aria-label="Mobile Navigation"
-        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200/90 shadow-lg px-2 pb-safe"
+        className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200/90 shadow-lg px-2 pb-safe"
       >
         <div className="flex items-center justify-around h-16 max-w-lg mx-auto">
           {navItems.map((item) => {
@@ -37,7 +37,9 @@ export default function BottomNav() {
             const isActive =
               item.href === "/"
                 ? pathname === "/"
-                : pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
+                : item.href === "/jobs"
+                ? pathname === "/jobs" || /^\/jobs\/(?:edit\/)?\d+/.test(pathname)
+                : pathname === item.href || pathname.startsWith(item.href + "/");
 
             if (item.isPrimary) {
               return (

@@ -17,6 +17,7 @@ import {
   FileText,
   X,
   Layers,
+  Image as ImageIcon,
   ArrowRight,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -84,7 +85,7 @@ export default function CertificateScannerPage() {
     videoRef.current = element;
     if (element && streamRef.current) {
       element.srcObject = streamRef.current;
-      element.play().catch((err) => console.log("Video auto-play error:", err));
+      element.play().catch(() => {});
     }
   }, []);
 
@@ -210,12 +211,30 @@ export default function CertificateScannerPage() {
       reader.readAsDataURL(selectedFile);
     }
 
-    // Call OCR Scan Extract API
+    // Call OCR Scan Extract API (with automatic browser Tesseract.js fallback for Linux/Mobile)
     setScanning(true);
     try {
       const uploadData = new FormData();
       uploadData.append("file", selectedFile);
-      const res = await api.scanExtractCertificate(uploadData);
+      let res = await api.scanExtractCertificate(uploadData);
+
+      // If server OCR yielded sparse text (e.g., Linux Render without GEMINI_API_KEY), run Tesseract.js in-browser!
+      if (res && (!res.raw_text || res.raw_text.trim().length < 30)) {
+        try {
+          setInfoMessage("Running browser Tesseract OCR engine on image...");
+          const Tesseract = await import("tesseract.js");
+          const ocrWorkerRes = await Tesseract.recognize(selectedFile, "eng");
+          const browserText = ocrWorkerRes?.data?.text || "";
+          if (browserText.trim().length > 10) {
+            const retryData = new FormData();
+            retryData.append("file", selectedFile);
+            retryData.append("client_ocr_text", browserText);
+            res = await api.scanExtractCertificate(retryData);
+          }
+        } catch (tessErr) {
+          console.warn("Tesseract fallback notice:", tessErr);
+        }
+      }
 
       if (res && res.success && res.extracted_data) {
         const ext = res.extracted_data;
@@ -274,9 +293,15 @@ export default function CertificateScannerPage() {
 
         setUnreadableFields(ext.unreadable_fields || []);
 
-        setInfoMessage(
-          `Extracted data from Form QF-003-05-307. Notification: ${ext.notification_no || "Detected"} | Description: ${ext.valve_description || "Ready"}`
-        );
+        if (ext.vision_warning) {
+          setInfoMessage(
+            `[${ext.vision_engine || "OCR"}] AI Vision warning: ${ext.vision_warning} — fallback OCR extracted Notification: ${ext.notification_no || "Ready"}`
+          );
+        } else {
+          setInfoMessage(
+            `[${ext.vision_engine || "OCR"}] Extracted Notification: ${ext.notification_no || "Detected"} | Description: ${ext.valve_description || "Ready"}`
+          );
+        }
       } else {
         setFormData((prev) => ({
           ...prev,
@@ -364,7 +389,7 @@ export default function CertificateScannerPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Certificate & Slip Scanner"
@@ -562,19 +587,19 @@ export default function CertificateScannerPage() {
 
                   {/* Top Live Badge */}
                   <div className="absolute top-2.5 left-2.5 bg-black/70 backdrop-blur-xs px-2 py-0.5 rounded text-[10px] text-emerald-400 font-mono font-bold flex items-center gap-1.5 shadow-sm z-10">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                     LIVE CAMERA
                   </div>
 
                   {/* Viewfinder crosshairs */}
-                  <div className="absolute inset-4 border border-emerald-400/40 rounded pointer-events-none flex flex-col justify-between p-2 z-10">
-                    <div className="flex justify-between text-emerald-400/80 text-[10px] font-mono">
-                      <span>┌ FORM QF-003</span>
-                      <span>┐</span>
+                  <div className="absolute inset-4 border border-emerald-400/50 rounded pointer-events-none flex flex-col justify-between p-2 z-10">
+                    <div className="flex justify-between text-emerald-300 text-[10px] font-mono">
+                      <span>FORM QF-003</span>
+                      <span>+</span>
                     </div>
-                    <div className="flex justify-between text-emerald-400/80 text-[10px] font-mono">
-                      <span>└</span>
-                      <span>ALIGNED ┘</span>
+                    <div className="flex justify-between text-emerald-300 text-[10px] font-mono">
+                      <span>+</span>
+                      <span>ALIGNED</span>
                     </div>
                   </div>
 
@@ -620,8 +645,8 @@ export default function CertificateScannerPage() {
                     }}
                     className="py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded shadow-2xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-center active:scale-98"
                   >
-                    <UploadCloud className="w-3.5 h-3.5" />
-                    <span>🖼️ Open Gallery</span>
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    <span>Choose from Gallery</span>
                   </button>
 
                   <button
@@ -804,8 +829,8 @@ export default function CertificateScannerPage() {
                 >
                   <option value="NORMAL">Normal</option>
                   <option value="HIGH">High Priority</option>
-                  <option value="URGENT">⚡ Urgent</option>
-                  <option value="EMERGENCY">🚨 EMERGENCY</option>
+                  <option value="URGENT">Urgent</option>
+                  <option value="EMERGENCY">EMERGENCY</option>
                   <option value="LOW">Low</option>
                 </select>
               </div>
@@ -995,7 +1020,7 @@ export default function CertificateScannerPage() {
             </div>
 
             {/* Action Bar: Sticky at bottom on mobile, static on desktop */}
-            <div className="sticky bottom-16 sm:static z-20 bg-white/95 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none p-3 sm:p-0 border-t sm:border-t-0 border-slate-200/90 rounded-2xl sm:rounded-none shadow-lg sm:shadow-none flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <div className="sticky bottom-16 sm:static z-20 bg-white/95 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none p-3 sm:p-0 border-t sm:border-t-0 border-slate-200/90 rounded-xl sm:rounded-none shadow-lg sm:shadow-none flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
               <Link
                 href={buildManualRegisterQuery()}
                 className="text-slate-600 hover:text-slate-900 font-semibold py-1.5 transition-colors text-center sm:text-left"

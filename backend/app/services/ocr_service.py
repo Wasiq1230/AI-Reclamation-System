@@ -1,13 +1,17 @@
 import io
 import re
+import json
+import base64
 from typing import Dict, Any, Optional, List
 from PIL import Image, ImageOps, ImageEnhance
+import httpx
 try:
     import winocr
 except ImportError:
     winocr = None
 from sqlalchemy.orm import Session
 
+from backend.app.config import settings
 from backend.app.models.organization import Plant, Department
 
 OCR_KEYWORDS = [
@@ -102,6 +106,48 @@ async def extract_text_from_image_async(image_bytes: bytes) -> str:
     except Exception as e:
         print(f"Async OCR Error: {e}")
         return ""
+
+
+async def extract_gemini_vision_ocr_async(
+    image_bytes: bytes,
+    content_type: str = "image/jpeg",
+    db: Optional[Session] = None,
+) -> Optional[Dict[str, Any]]:
+    """Use active multimodal Vision LLM (Gemini / OpenAI / OpenRouter) via unified gateway
+    to extract structured data from Form QF-003 slips, rusted nameplates, or digital calipers."""
+    from backend.app.services.llm_gateway import vision_json, resolve_runtime_config
+    cfg = resolve_runtime_config(db)
+    if not cfg.get("is_configured"):
+        return None
+    try:
+        prompt = (
+            "Extract all visible text and structured fields from this industrial valve photo "
+            "(it could be a paper FFC Form QF-003-05-307 slip, a metal valve nameplate, or a measurement gauge).\n"
+            "Return STRICT JSON only:\n"
+            "{\n"
+            '  "raw_text": "full verbatim transcription",\n'
+            '  "notification_no": "string or empty",\n'
+            '  "valve_description": "string or empty",\n'
+            '  "valve_tag_no": "string or empty",\n'
+            '  "valve_serial_no": "string or empty",\n'
+            '  "size": "e.g. 6\\" or empty",\n'
+            '  "pressure_rating": "e.g. 300# or empty",\n'
+            '  "valve_material": "string or empty",\n'
+            '  "manufacturer": "string or empty",\n'
+            '  "wall_thickness_measured_mm": number or null,\n'
+            '  "seat_pitting_depth_mm": number or null,\n'
+            '  "seat_test_us_pressure": number or null,\n'
+            '  "seat_test_ds_pressure": number or null,\n'
+            '  "body_test_pressure": number or null\n'
+            "}"
+        )
+        res = vision_json(image_bytes=image_bytes, mime_type=content_type, prompt=prompt, db=db)
+        data = res.get("data") or {}
+        if isinstance(data, dict):
+            data["_vision_model"] = f"{res['provider'].upper()} ({res['model']}) Multimodal OCR"
+        return data
+    except Exception as exc:
+        return {"_vision_error": str(exc)}
 
 def extract_text_from_image(image_bytes: bytes) -> str:
     """Run native Windows Hardware-Accelerated OCR on an image (sync) with multi-zone capture,
@@ -370,6 +416,29 @@ def parse_certificate_text(text: str, db: Optional[Session] = None) -> Dict[str,
     final_reclaimed_str = f"{reclaimed_name} ({reclaimed_pno})".strip() if (reclaimed_name and reclaimed_pno) else (reclaimed_name or "")
     final_checked_str = f"{checked_name} ({checked_pno})".strip() if (checked_name and checked_pno) else (checked_name or "")
 
+    # 10. INDUSTRIAL MEASUREMENTS & METALLURGY (for Nameplates / Inspection Slips / Caliper Scans)
+    wall_thickness_measured_mm: Optional[float] = None
+    seat_pitting_depth_mm: Optional[float] = None
+    valve_material = ""
+    manufacturer = ""
+
+    wt_match = re.search(r"(?:Wall\s*Thickness|Thickness|WT)\s*[:.\s-]*(\d+(?:\.\d+)?)\s*mm", normalized_text, re.IGNORECASE)
+    if wt_match:
+        wall_thickness_measured_mm = float(wt_match.group(1))
+
+    pit_match = re.search(r"(?:Pitting|Pit\s*Depth|Erosion)\s*[:.\s-]*(\d+(?:\.\d+)?)\s*mm", normalized_text, re.IGNORECASE)
+    if pit_match:
+        seat_pitting_depth_mm = float(pit_match.group(1))
+
+    for mat_kw, mat_label in [("CF8M", "SS316 / CF8M"), ("SS316", "SS316 / CF8M"), ("WCB", "WCB Carbon Steel"), ("WC6", "ASTM A217 WC6 Alloy"), ("MONEL", "Monel Alloy")]:
+        if mat_kw in normalized_text.upper():
+            valve_material = mat_label
+            break
+
+    mfg_match = re.search(r"(?:Make|Mfg|Manufacturer)\s*[:.\s-]*([A-Za-z0-9\-\s]{2,25})", normalized_text, re.IGNORECASE)
+    if mfg_match:
+        manufacturer = mfg_match.group(1).strip()
+
     # Build backward-compatible dictionary with both flat fields and strict JSON schema
     return {
         "raw_text": text,
@@ -384,6 +453,10 @@ def parse_certificate_text(text: str, db: Optional[Session] = None) -> Dict[str,
         "size": size,
         "pressure_rating": rating,
         "rating": rating,
+        "valve_material": valve_material,
+        "manufacturer": manufacturer,
+        "wall_thickness_measured_mm": wall_thickness_measured_mm,
+        "seat_pitting_depth_mm": seat_pitting_depth_mm,
         "source": plant_code,
         "source_plant": source_plant,
         "plant_id": plant_id,

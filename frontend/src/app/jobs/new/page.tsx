@@ -19,7 +19,14 @@ import {
   X,
   Plus,
   RefreshCw,
-  UploadCloud
+  UploadCloud,
+  Mic,
+  MicOff,
+  Cpu,
+  Gauge,
+  AlertTriangle,
+  SlidersHorizontal,
+  Image as ImageIcon
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -42,10 +49,33 @@ export default function RegisterReclamationPage() {
 
   const [notificationNo, setNotificationNo] = useState("");
   const [workOrderRef, setWorkOrderRef] = useState("");
-  const [priority, setPriority] = useState("NORMAL");
+  const [priority, setPriority] = useState("AUTO");
   const [dateReceived, setDateReceived] = useState(new Date().toISOString().split("T")[0]);
   const [requiredCompletionDate, setRequiredCompletionDate] = useState("");
   const [assignedTechnicianId, setAssignedTechnicianId] = useState<number | string>("");
+
+  // Industrial Measurements & Operating Envelope
+  const [wallNominalMm, setWallNominalMm] = useState<string>("");
+  const [wallMeasuredMm, setWallMeasuredMm] = useState<string>("");
+  const [seatPittingMm, setSeatPittingMm] = useState<string>("");
+  const [stemRunoutMm, setStemRunoutMm] = useState<string>("");
+  const [leakageSeverity, setLeakageSeverity] = useState<string>("NONE");
+  const [operatingTempC, setOperatingTempC] = useState<string>("");
+  const [operatingPressPsi, setOperatingPressPsi] = useState<string>("");
+
+  // AI Automation Options & Live Preview
+  const [autoAssignTechnician, setAutoAssignTechnician] = useState<boolean>(true);
+  const [autoCreateParts, setAutoCreateParts] = useState<boolean>(true);
+  const [aiPreview, setAiPreview] = useState<any>(null);
+  const [previewLoading, setPreviewLoading] = useState<boolean>(false);
+
+  // Voice-to-Job Intake (Urdu / English)
+  const [voiceTranscript, setVoiceTranscript] = useState<string>("");
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [voiceLang, setVoiceLang] = useState<"en-US" | "ur-PK">("en-US");
+  const [voiceParsing, setVoiceParsing] = useState<boolean>(false);
+  const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
 
   // Section 2: Valve Specs
   const [valveDescription, setValveDescription] = useState("");
@@ -217,6 +247,121 @@ export default function RegisterReclamationPage() {
     }
   };
 
+  // Debounced Live AI Priority & ROI Preview whenever measurements or specs change
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      setPreviewLoading(true);
+      try {
+        const selectedDept = departments.find((d) => String(d.id) === String(departmentId));
+        const res = await api.previewAiPriority({
+          source,
+          plant_id: source !== "EXTERNAL" && plantId ? Number(plantId) : null,
+          department_id: source !== "EXTERNAL" && departmentId ? Number(departmentId) : null,
+          department_name: selectedDept?.name || "",
+          valve_description: valveDescription || `${valveType} Valve`,
+          valve_type: valveType,
+          size,
+          pressure_rating: pressureRating,
+          valve_quantity: Number(valveQuantity) || 1,
+          valve_material: valveMaterial,
+          process_service_details: processServiceDetails,
+          required_completion_date: requiredCompletionDate || null,
+          wall_thickness_nominal_mm: wallNominalMm ? Number(wallNominalMm) : null,
+          wall_thickness_measured_mm: wallMeasuredMm ? Number(wallMeasuredMm) : null,
+          seat_pitting_depth_mm: seatPittingMm ? Number(seatPittingMm) : null,
+          stem_runout_mm: stemRunoutMm ? Number(stemRunoutMm) : null,
+          leakage_severity: leakageSeverity,
+          operating_temp_c: operatingTempC ? Number(operatingTempC) : null,
+          operating_pressure_psi: operatingPressPsi ? Number(operatingPressPsi) : null,
+          reported_problem: reportedProblem,
+          observed_damage: observedDamage,
+          general_remarks: generalRemarks,
+        });
+        setAiPreview(res);
+      } catch {
+        // silent ignore if offline
+      } finally {
+        setPreviewLoading(false);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [
+    source, plantId, departmentId, departments, valveDescription, valveType, size,
+    pressureRating, valveQuantity, valveMaterial, processServiceDetails, requiredCompletionDate,
+    wallNominalMm, wallMeasuredMm, seatPittingMm, stemRunoutMm, leakageSeverity,
+    operatingTempC, operatingPressPsi, reportedProblem, observedDamage, generalRemarks
+  ]);
+
+  // Voice-to-Job Recognition & AI Parsing
+  const toggleVoiceRecording = () => {
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceFeedback("Browser microphone SpeechRecognition is unsupported here — type or paste command below and click Parse with AI.");
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = voiceLang;
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (evt: any) => {
+      let full = "";
+      for (let i = 0; i < evt.results.length; i++) {
+        full += evt.results[i][0].transcript + " ";
+      }
+      setVoiceTranscript(full.trim());
+    };
+    rec.onerror = (evt: any) => {
+      setVoiceFeedback(`Microphone notice: ${evt.error}. You can also type directly.`);
+      setIsListening(false);
+    };
+    rec.onend = () => setIsListening(false);
+    recognitionRef.current = rec;
+    setVoiceFeedback(null);
+    setIsListening(true);
+    rec.start();
+  };
+
+  const handleParseVoiceIntake = async (overrideText?: string) => {
+    const textToParse = (overrideText ?? voiceTranscript).trim();
+    if (!textToParse) return;
+    setVoiceParsing(true);
+    setVoiceFeedback(null);
+    try {
+      const res = await api.parseVoiceIntake(textToParse, true);
+      const ext = res.extracted;
+      if (ext.source) await handleSourceChange(ext.source);
+      if (ext.department_id) setDepartmentId(String(ext.department_id));
+      if (ext.valve_type) setValveType(ext.valve_type);
+      if (ext.size) setSize(ext.size);
+      if (ext.pressure_rating) setPressureRating(ext.pressure_rating);
+      if (ext.valve_material) setValveMaterial(ext.valve_material);
+      if (ext.valve_description) setValveDescription(ext.valve_description);
+      if (ext.process_service_details) setProcessServiceDetails(ext.process_service_details);
+      if (ext.seat_pitting_depth_mm != null) setSeatPittingMm(String(ext.seat_pitting_depth_mm));
+      if (ext.wall_thickness_nominal_mm != null) setWallNominalMm(String(ext.wall_thickness_nominal_mm));
+      if (ext.wall_thickness_measured_mm != null) setWallMeasuredMm(String(ext.wall_thickness_measured_mm));
+      if (ext.stem_runout_mm != null) setStemRunoutMm(String(ext.stem_runout_mm));
+      if (ext.leakage_severity) setLeakageSeverity(ext.leakage_severity);
+      if (ext.required_completion_date) setRequiredCompletionDate(ext.required_completion_date);
+      if (ext.reported_problem) setReportedProblem(ext.reported_problem);
+      setPriority("AUTO");
+      if (ext.llm_warning) {
+        setVoiceFeedback(`AI Provider Notice: ${ext.llm_warning} — fallback rules used (${res.ai_preview?.ai_priority_score}/100).`);
+      } else {
+        setVoiceFeedback(`Parsed via ${ext.parser_engine} -> Score ${res.ai_preview?.ai_priority_score}/100 (${res.ai_preview?.recommended_priority})`);
+      }
+    } catch (err: any) {
+      setVoiceFeedback("Voice parse failed: " + (err.message || "Unknown error"));
+    } finally {
+      setVoiceParsing(false);
+    }
+  };
+
   const handleRequestSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setError(null);
@@ -255,6 +400,9 @@ export default function RegisterReclamationPage() {
         notification_no: notificationNo || null,
         work_order_ref: workOrderRef || null,
         priority,
+        auto_priority_enabled: priority === "AUTO",
+        auto_assign_technician: autoAssignTechnician,
+        auto_create_parts: autoCreateParts,
         operation_categories: operationCategories || null,
         date_received: dateReceived,
         required_completion_date: requiredCompletionDate || null,
@@ -272,18 +420,31 @@ export default function RegisterReclamationPage() {
         process_service_details: processServiceDetails || null,
         additional_technical_desc: additionalTechnicalDesc || null,
         general_remarks: generalRemarks || null,
+        wall_thickness_nominal_mm: wallNominalMm ? Number(wallNominalMm) : null,
+        wall_thickness_measured_mm: wallMeasuredMm ? Number(wallMeasuredMm) : null,
+        seat_pitting_depth_mm: seatPittingMm ? Number(seatPittingMm) : null,
+        stem_runout_mm: stemRunoutMm ? Number(stemRunoutMm) : null,
+        leakage_severity: leakageSeverity || "NONE",
+        operating_temp_c: operatingTempC ? Number(operatingTempC) : null,
+        operating_pressure_psi: operatingPressPsi ? Number(operatingPressPsi) : null,
+        reported_problem: reportedProblem || null,
+        observed_damage: observedDamage || null,
       };
 
       const newJob = await api.registerJob(payload);
 
-      // Record initial inspection if provided
-      if (reportedProblem || observedDamage || recommendedWork) {
+      // Record initial inspection if extra details provided and not already created with reportedProblem
+      if (recommendedWork || initialCondition !== "Worn / Passing") {
         await api.addInspection(newJob.id, {
           inspection_type: "INITIAL",
           reported_problem: reportedProblem,
           observed_damage: observedDamage,
           initial_condition: initialCondition,
           recommended_work: recommendedWork,
+          wall_thickness_measured_mm: wallMeasuredMm ? Number(wallMeasuredMm) : null,
+          seat_pitting_depth_mm: seatPittingMm ? Number(seatPittingMm) : null,
+          stem_runout_mm: stemRunoutMm ? Number(stemRunoutMm) : null,
+          leakage_severity: leakageSeverity,
         }).catch((err) => console.warn("Could not save initial inspection:", err));
       }
 
@@ -311,7 +472,7 @@ export default function RegisterReclamationPage() {
   };
 
   return (
-    <div className="p-6 sm:p-8 max-w-5xl mx-auto space-y-6">
+    <div className="ffc-page-form">
       <PageHeader
         title="Register Valve Reclamation"
         description="Assign a permanent unique tracking ID (FAB-YYYY-XXXXXX), origin, and operation scope."
@@ -346,30 +507,105 @@ export default function RegisterReclamationPage() {
       />
 
       {/* Certificate Scanner Banner */}
-      <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-800 shadow-sm">
+      <div className="bg-white rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-200/80 shadow-2xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
+          <div className="w-9 h-9 rounded-xl bg-slate-50 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200">
             <ScanLine className="w-4 h-4" />
           </div>
           <div>
-            <p className="text-xs font-bold text-white flex items-center gap-2">
+            <p className="text-xs font-bold text-slate-900">
               Have a Paper Certificate or Work Order?
-              <span className="px-1.5 py-0.2 text-[9px] font-mono bg-emerald-500 text-slate-950 rounded font-bold">
-                AUTO-FILL
-              </span>
             </p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Use live camera OCR to scan Form QF-003-05-307 and auto-populate all technical fields.
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Use live camera OCR to scan Form QF-003-05-307 or valve nameplates and populate fields.
             </p>
           </div>
         </div>
         <Link
           href="/jobs/scan"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-lg transition shadow-2xs shrink-0"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition shadow-2xs shrink-0"
         >
           <ScanLine className="w-3.5 h-3.5" />
           <span>Launch Certificate Scanner</span>
         </Link>
+      </div>
+
+      {/* Natural-Language / Voice Valve Intake (Urdu / English) */}
+      <div className="bg-white text-slate-900 rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700">
+              <Mic className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                <span>Voice &amp; Natural-Language Valve Intake</span>
+                <span className="px-1.5 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded text-[9px] font-mono font-semibold">
+                  URDU / ENGLISH
+                </span>
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Speak or paste valve specifications and inspection readings to populate fields and compute queue priority.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <select
+              value={voiceLang}
+              onChange={(e) => setVoiceLang(e.target.value as any)}
+              className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 font-medium"
+            >
+              <option value="en-US">English</option>
+              <option value="ur-PK">Urdu (ur-PK)</option>
+            </select>
+            <button
+              type="button"
+              onClick={toggleVoiceRecording}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                isListening
+                  ? "bg-rose-600 text-white"
+                  : "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200"
+              }`}
+            >
+              {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-emerald-700" />}
+              <span>{isListening ? "Stop Listening" : "Speak Intake"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={voiceTranscript}
+            onChange={(e) => setVoiceTranscript(e.target.value)}
+            placeholder='e.g. "Ammonia plant 1 se 6 inch 600 pound safety valve aya hai, seat pitting 2.2mm, jetting leak, kal turnaround hai"'
+            className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600"
+          />
+          <button
+            type="button"
+            onClick={() => handleParseVoiceIntake()}
+            disabled={voiceParsing || !voiceTranscript.trim()}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-slate-900 text-white hover:bg-slate-800 rounded-xl text-xs font-semibold transition disabled:opacity-50 shrink-0"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-400" />
+            <span>{voiceParsing ? "Extracting..." : "Extract Fields"}</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <button
+            type="button"
+            onClick={() => {
+              const sample = "Ammonia plant 1 se 6 inch 600 pound safety valve aya hai, seat pitting 2.2mm, stem runout 0.8mm, jetting leak, kal turnaround hai";
+              setVoiceTranscript(sample);
+              handleParseVoiceIntake(sample);
+            }}
+            className="text-slate-600 hover:text-slate-900 underline font-medium"
+          >
+            Insert sample engineering intake note
+          </button>
+          {voiceFeedback && <span className="text-emerald-700 font-mono text-[11px]">{voiceFeedback}</span>}
+        </div>
       </div>
 
       {error && (
@@ -381,7 +617,7 @@ export default function RegisterReclamationPage() {
 
       <form onSubmit={handleRequestSubmit} className="space-y-6">
         {/* Section 1: Source & Priority */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <Building2 className="w-4 h-4 text-slate-400" />
@@ -483,23 +719,26 @@ export default function RegisterReclamationPage() {
             </div>
 
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">Priority</label>
+              <label className="block text-slate-700 font-semibold mb-1">Priority Mode</label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
                 className={`w-full px-3 py-2 rounded-lg text-xs font-medium focus:outline-none border ${
-                  priority === "EMERGENCY"
+                  priority === "AUTO"
+                    ? "bg-emerald-50 border-emerald-400 text-emerald-950 font-bold"
+                    : priority === "EMERGENCY"
                     ? "bg-rose-50 border-rose-400 text-rose-900 font-bold"
                     : priority === "URGENT"
                     ? "bg-amber-50 border-amber-300 text-amber-900 font-semibold"
                     : "bg-slate-50 border-slate-200 text-slate-800"
                 }`}
               >
-                <option value="NORMAL">Normal</option>
-                <option value="HIGH">High Priority</option>
-                <option value="URGENT">Urgent (Shutdown Outage)</option>
-                <option value="EMERGENCY">Emergency (Immediate)</option>
-                <option value="LOW">Low / Routine</option>
+                <option value="AUTO">AUTO — AI Priority from Measurements</option>
+                <option value="NORMAL">Manual: Normal</option>
+                <option value="HIGH">Manual: High Priority</option>
+                <option value="URGENT">Manual: Urgent (Shutdown Outage)</option>
+                <option value="EMERGENCY">Manual: Emergency (Immediate)</option>
+                <option value="LOW">Manual: Low / Routine</option>
               </select>
             </div>
 
@@ -516,7 +755,7 @@ export default function RegisterReclamationPage() {
         </div>
 
         {/* Section 2: Technical Specifications */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <Wrench className="w-4 h-4 text-slate-400" />
@@ -638,10 +877,227 @@ export default function RegisterReclamationPage() {
               />
             </div>
           </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Process Service / Fluid Line</label>
+              <input
+                type="text"
+                value={processServiceDetails}
+                onChange={(e) => setProcessServiceDetails(e.target.value)}
+                placeholder="e.g. Liquid Ammonia, Urea Carbamate, HP Steam, Cooling Water"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Required Completion / Turnaround Date</label>
+              <input
+                type="date"
+                value={requiredCompletionDate}
+                onChange={(e) => setRequiredCompletionDate(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2B: Industrial Valve Measurements & AI Auto-Priority Preview */}
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <Gauge className="w-4 h-4 text-emerald-600" />
+                2B. Industrial Measurements & Live AI Triage Engine
+              </h2>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Enter dimensional wear & test readings — AI automatically calculates Queue Priority, ASME Test Targets & Reclaim ROI.
+              </p>
+            </div>
+            {previewLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Nominal Wall (mm)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={wallNominalMm}
+                onChange={(e) => setWallNominalMm(e.target.value)}
+                placeholder="e.g. 16.0"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Measured Wall (mm)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={wallMeasuredMm}
+                onChange={(e) => setWallMeasuredMm(e.target.value)}
+                placeholder="e.g. 14.2"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Seat Pitting Depth (mm)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={seatPittingMm}
+                onChange={(e) => setSeatPittingMm(e.target.value)}
+                placeholder="e.g. 1.8"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Stem Runout / Bend (mm)</label>
+              <input
+                type="number"
+                step="0.05"
+                value={stemRunoutMm}
+                onChange={(e) => setStemRunoutMm(e.target.value)}
+                placeholder="e.g. 0.5"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Leakage Severity</label>
+              <select
+                value={leakageSeverity}
+                onChange={(e) => setLeakageSeverity(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-medium focus:outline-none focus:border-emerald-600"
+              >
+                <option value="NONE">None / Routine Overhaul</option>
+                <option value="WEEPING">Weeping (Light)</option>
+                <option value="PASSING">Seat Passing</option>
+                <option value="JETTING">Jetting Leak (High)</option>
+                <option value="BLOW_BY">Blow-By / Severe</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Operating Temp (°C)</label>
+              <input
+                type="number"
+                value={operatingTempC}
+                onChange={(e) => setOperatingTempC(e.target.value)}
+                placeholder="e.g. 320"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Operating Press (PSI)</label>
+              <input
+                type="number"
+                value={operatingPressPsi}
+                onChange={(e) => setOperatingPressPsi(e.target.value)}
+                placeholder="e.g. 600"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Reported Problem</label>
+              <input
+                type="text"
+                value={reportedProblem}
+                onChange={(e) => setReportedProblem(e.target.value)}
+                placeholder="e.g. Seat erosion / stem jam"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+          </div>
+
+          {/* Live Evaluation Preview Card */}
+          {aiPreview && (
+            <div
+              className={`rounded-xl border p-4 space-y-3 text-slate-900 ${
+                aiPreview.ai_condemn_recommended
+                  ? "bg-amber-50/70 border-amber-300"
+                  : aiPreview.recommended_priority === "EMERGENCY"
+                  ? "bg-rose-50/60 border-rose-300"
+                  : "bg-slate-50 border-slate-200"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 text-slate-900 font-mono flex flex-col items-center justify-center shrink-0">
+                    <span className="text-base font-bold leading-none text-emerald-700">{Math.round(aiPreview.ai_priority_score)}</span>
+                    <span className="text-[9px] font-semibold text-slate-400">/100</span>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Cpu className="w-3.5 h-3.5 text-emerald-700" />
+                      <span className="text-xs font-bold text-slate-900">
+                        Calculated Priority: {aiPreview.recommended_priority}
+                      </span>
+                    </div>
+                    <p className="text-[11px] mt-0.5 text-slate-600">
+                      {aiPreview.ai_priority_reasoning}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right text-[11px] font-mono text-slate-700">
+                  <p>Est. Hours: <span className="font-bold text-slate-900">{aiPreview.ai_estimated_hours} hrs</span></p>
+                  <p>
+                    Body Hydro: <span className="font-bold text-slate-900">{aiPreview.standards?.required_body_shell_psi} PSI</span> · Seat:{" "}
+                    <span className="font-bold text-slate-900">{aiPreview.standards?.required_seat_hydro_psi} PSI</span>
+                  </p>
+                </div>
+              </div>
+
+              {aiPreview.ai_condemn_recommended && (
+                <div className="p-2.5 bg-amber-100 border border-amber-400 rounded-xl flex items-center gap-2 text-xs text-amber-950 font-semibold">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>CONDEMN / SCRAP WARNING: {aiPreview.ai_condemn_reason}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[11px] text-slate-700">
+                <div>
+                  <span>Reclaim Est: <strong className="text-slate-900">PKR {Math.round(aiPreview.ai_estimated_repair_cost || 0).toLocaleString()}</strong></span>
+                  <span className="mx-2 text-slate-300">|</span>
+                  <span>New Valve: <strong className="text-slate-900">PKR {Math.round(aiPreview.ai_new_valve_cost || 0).toLocaleString()}</strong></span>
+                  <span className="mx-2 text-slate-300">|</span>
+                  <span className="text-emerald-700 font-bold">Savings: PKR {Math.round(aiPreview.estimated_savings_pkr || 0).toLocaleString()}</span>
+                </div>
+                {aiPreview.technician_recommendation?.recommended && (
+                  <span className="font-mono text-slate-700">
+                    Optimal Tech: <strong className="text-slate-900">{aiPreview.technician_recommendation.recommended.full_name}</strong> ({aiPreview.technician_recommendation.recommended.active_jobs_count} active)
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-4 pt-1 text-xs">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoAssignTechnician}
+                    onChange={(e) => setAutoAssignTechnician(e.target.checked)}
+                    className="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="font-medium">Auto-assign optimal load-balanced technician</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoCreateParts}
+                    onChange={(e) => setAutoCreateParts(e.target.checked)}
+                    className="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="font-medium">
+                    Auto-create {aiPreview.recommended_parts?.length || 0} predicted spare part(s)
+                  </span>
+                </label>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Section 3: Initial Photo Upload (With Live Camera) */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
               <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
@@ -673,8 +1129,8 @@ export default function RegisterReclamationPage() {
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 cursor-pointer transition shadow-2xs active:scale-98"
                 >
-                  <UploadCloud className="w-3.5 h-3.5 text-slate-500" />
-                  <span>🖼️ Open Gallery</span>
+                  <ImageIcon className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Choose from Gallery</span>
                 </button>
 
                 <button
@@ -834,7 +1290,7 @@ export default function RegisterReclamationPage() {
               </button>
             </div>
 
-            <div className="relative rounded-2xl overflow-hidden bg-black aspect-4/3 flex items-center justify-center">
+            <div className="relative rounded-xl overflow-hidden bg-black aspect-4/3 flex items-center justify-center">
               <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
               <canvas ref={canvasRef} className="hidden" />
             </div>

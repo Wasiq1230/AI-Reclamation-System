@@ -4,9 +4,17 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from fastapi.testclient import TestClient
 
+from backend.app.config import settings
 from backend.app.database import Base, get_db
 from backend.app.main import app
 from backend.app.seed import seed_database
+
+
+@pytest.fixture(autouse=True)
+def isolate_live_ai_env(monkeypatch):
+    """Ensure unit/integration tests run offline without consuming external free-trial API keys."""
+    for attr in ("GROQ_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "OLLAMA_BASE_URL"):
+        monkeypatch.setattr(settings, attr, "")
 
 # Use isolated in-memory SQLite database for test suite
 TEST_DATABASE_URL = "sqlite:///:memory:"

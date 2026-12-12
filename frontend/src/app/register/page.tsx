@@ -164,7 +164,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 selection:bg-slate-900 selection:text-white">
+    <div className="min-h-screen bg-white flex flex-col items-center justify-center p-4 selection:bg-slate-900 selection:text-white">
       <div className="w-full max-w-lg my-8">
         {/* Neutral Universal Brand Header */}
         <div className="text-center mb-6">
@@ -182,13 +182,13 @@ export default function RegisterPage() {
         </div>
 
         {/* Card */}
-        <div className="bg-white border border-slate-200 rounded-lg p-6 md:p-8 shadow-xs space-y-6">
+        <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7 shadow-2xs space-y-6">
           <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
               <UserPlus className="w-4 h-4 text-emerald-600" />
               General User Registration
             </span>
-            <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-medium">
+            <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-medium whitespace-nowrap shrink-0">
               SECURE SIGN UP
             </span>
           </div>
@@ -276,11 +276,11 @@ export default function RegisterPage() {
                       onChange={(e) => setPhoneCountry(e.target.value)}
                       className="w-full py-2 px-2 bg-white border border-slate-300 rounded-md text-xs text-slate-900 font-mono focus:outline-none focus:ring-1 focus:ring-slate-900"
                     >
-                      <option value="+92">🇵🇰 +92</option>
-                      <option value="+1">🇺🇸 +1</option>
-                      <option value="+44">🇬🇧 +44</option>
-                      <option value="+971">🇦🇪 +971</option>
-                      <option value="+966">🇸🇦 +966</option>
+                      <option value="+92">PK +92</option>
+                      <option value="+1">US +1</option>
+                      <option value="+44">UK +44</option>
+                      <option value="+971">UAE +971</option>
+                      <option value="+966">KSA +966</option>
                     </select>
                   </div>
                   <div className="relative flex-1">
@@ -508,11 +508,10 @@ export default function RegisterPage() {
         )}
       </div>
 
-      {/* Clean Minimalist Corner Copyright */}
-      <div className="fixed bottom-2.5 right-3.5 z-20 pointer-events-none select-none text-[10.5px] text-slate-400/80 font-medium tracking-wide flex items-center gap-1">
-        <span>©</span>
-        <span>Muhammad Wasiq Hussain</span>
-      </div>
+      {/* Inline Footnote Copyright */}
+      <p className="mt-4 mb-6 text-center text-[11px] text-slate-400 font-medium tracking-wide select-none">
+        © Muhammad Wasiq Hussain
+      </p>
     </div>
   );
 }

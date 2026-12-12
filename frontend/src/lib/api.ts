@@ -111,17 +111,17 @@ async function request(endpoint: string, options: RequestInit & { _retryCount?: 
   let res: Response;
   try {
     res = await fetch(url, { ...options, headers });
-  } catch (netErr: any) {
+  } catch {
     throw new Error(
-      "Unable to connect to backend server. Please verify network connectivity."
+      "Unable to connect to backend server (port 8000). Please ensure the FastAPI backend service is running."
     );
   }
 
-  // Handle Render cold boot (HTTP 502 / 503 / 504 Gateway errors)
+  // Handle temporary gateway startup / proxy ECONNREFUSED on Next.js rewrite
   const retryCount = options._retryCount || 0;
-  if ((res.status === 502 || res.status === 503 || res.status === 504) && retryCount < 8) {
-    console.warn(`Server cold start detected (${res.status}). Retrying attempt ${retryCount + 1} of 8 in 4s...`);
-    await new Promise((r) => setTimeout(r, 4000));
+  if ((res.status === 502 || res.status === 503 || res.status === 504) && retryCount < 6) {
+    console.warn(`Server startup/gateway retry (${res.status}). Attempt ${retryCount + 1} of 6 in 3s...`);
+    await new Promise((r) => setTimeout(r, 3000));
     return request(endpoint, { ...options, _retryCount: retryCount + 1 });
   }
 
@@ -144,11 +144,12 @@ async function request(endpoint: string, options: RequestInit & { _retryCount?: 
 
   if (!res.ok) {
     if (res.status === 502 || res.status === 503 || res.status === 504) {
-      throw new Error("Backend server is currently starting up from sleep. Please wait 10 seconds and try again.");
+      throw new Error("Backend server is starting up or unreachable. Please wait a few seconds and retry.");
     }
     let errMsg = "An error occurred";
+    const rawText = await res.text().catch(() => "");
     try {
-      const errData = await res.json();
+      const errData = JSON.parse(rawText);
       if (typeof errData.detail === "string") {
         errMsg = errData.detail;
       } else if (Array.isArray(errData.detail)) {
@@ -169,7 +170,11 @@ async function request(endpoint: string, options: RequestInit & { _retryCount?: 
         errMsg = JSON.stringify(errData);
       }
     } catch {
-      errMsg = res.statusText || `HTTP Error ${res.status}`;
+      if (res.status === 500 && (!rawText || rawText.includes("Internal Server Error"))) {
+        errMsg = "Backend API service on port 8000 is unreachable or returned an internal proxy error.";
+      } else {
+        errMsg = res.statusText || `HTTP Error ${res.status}`;
+      }
     }
     throw new Error(errMsg);
   }
@@ -642,5 +647,188 @@ export const api = {
   },
   getPhotoUrl(photoId: number) {
     return `${API_BASE}/photos/${photoId}/file`;
+  },
+
+  // AI Automation, Priority Triage, ASME Standards, Voice NLP, Copilot & Alerts
+  async getAutomationStatus() {
+    return request("/automation/status");
+  },
+  async getAsmeStandardsPreview(params: { size?: string; pressure_rating?: string; valve_material?: string; valve_type?: string }) {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") q.append(k, String(v));
+    });
+    return request(`/automation/standards-preview?${q.toString()}`);
+  },
+  async previewAiPriority(payload: any) {
+    return request("/automation/preview-priority", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  async reprioritizeAllJobs(
+    forceOverridePriority: boolean = false,
+    autoAssignUnassigned: boolean = false,
+    useLlm: boolean = false
+  ) {
+    return request(
+      `/automation/reprioritize-all?force_override_priority=${forceOverridePriority}&auto_assign_unassigned=${autoAssignUnassigned}&use_llm=${useLlm}`,
+      { method: "POST" }
+    );
+  },
+  async getAiConfig() {
+    return request("/automation/ai-config");
+  },
+  async updateAiConfig(data: any) {
+    return request("/automation/ai-config", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  },
+  async testAiConfig(data?: any) {
+    return request("/automation/ai-config/test", {
+      method: "POST",
+      body: JSON.stringify(data || {}),
+    });
+  },
+  async getCopilotSessions() {
+    return request("/automation/copilot/sessions");
+  },
+  async getCopilotSession(sessionId: number) {
+    return request(`/automation/copilot/sessions/${sessionId}`);
+  },
+  async deleteCopilotSession(sessionId: number) {
+    return request(`/automation/copilot/sessions/${sessionId}`, { method: "DELETE" });
+  },
+  async autoAssignTechnician(jobId: number) {
+    return request(`/automation/jobs/${jobId}/auto-assign`, { method: "POST" });
+  },
+  async autoPredictParts(jobId: number) {
+    return request(`/automation/jobs/${jobId}/auto-parts`, { method: "POST" });
+  },
+  async parseVoiceIntake(transcript: string, useLlm: boolean = true) {
+    return request("/automation/parse-voice-intake", {
+      method: "POST",
+      body: JSON.stringify({ transcript, use_llm: useLlm }),
+    });
+  },
+  async queryShopCopilot(
+    question: string,
+    sessionId?: number | null,
+    history: { role: string; content: string }[] = [],
+    useLlm: boolean = true
+  ) {
+    return request("/automation/copilot", {
+      method: "POST",
+      body: JSON.stringify({
+        question,
+        session_id: sessionId || undefined,
+        history,
+        use_llm: useLlm,
+      }),
+    });
+  },
+  async streamShopCopilot(
+    payload: { question: string; session_id?: number | null; history?: { role: string; content: string }[] },
+    handlers: {
+      onMeta?: (meta: any) => void;
+      onDelta?: (text: string) => void;
+      onDone?: (done: any) => void;
+      onError?: (err: string, code?: string) => void;
+      signal?: AbortSignal;
+    }
+  ) {
+    if (typeof window !== "undefined" && !getAuthToken()) {
+      await ensureAuthenticated();
+    }
+    let token = getAuthToken();
+    const doFetch = async (tok: string | null) =>
+      fetch(`${API_BASE}/automation/copilot/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+        },
+        body: JSON.stringify({
+          question: payload.question,
+          session_id: payload.session_id || undefined,
+          history: payload.history || [],
+          use_llm: true,
+        }),
+        signal: handlers.signal,
+      });
+
+    let res = await doFetch(token);
+    if (res.status === 401) {
+      removeAuthToken();
+      token = await ensureAuthenticated();
+      if (token) res = await doFetch(token);
+    }
+
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      let code: string | undefined;
+      try {
+        const errJson = await res.json();
+        if (errJson?.detail && typeof errJson.detail === "object") {
+          msg = errJson.detail.message || JSON.stringify(errJson.detail);
+          code = errJson.detail.code;
+        } else if (typeof errJson?.detail === "string") {
+          msg = errJson.detail;
+        }
+      } catch {
+        // ignore json parse failure
+      }
+      handlers.onError?.(msg, code);
+      return;
+    }
+
+    if (!res.body) {
+      handlers.onError?.("Empty stream response from server");
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const raw = trimmed.slice(5).trim();
+        if (!raw) continue;
+        try {
+          const evt = JSON.parse(raw);
+          if (evt.type === "meta") handlers.onMeta?.(evt);
+          else if (evt.type === "delta" && evt.text) handlers.onDelta?.(evt.text);
+          else if (evt.type === "done") handlers.onDone?.(evt);
+          else if (evt.type === "error") handlers.onError?.(evt.message || "AI stream error");
+        } catch {
+          // ignore malformed partial chunks
+        }
+      }
+    }
+  },
+  async getAutomationAnalytics() {
+    return request("/automation/analytics");
+  },
+  async getAlerts(unacknowledgedOnly: boolean = false) {
+    return request(`/automation/alerts?unacknowledged_only=${unacknowledgedOnly}`);
+  },
+  async acknowledgeAlert(alertId: number) {
+    return request(`/automation/alerts/${alertId}/acknowledge`, { method: "POST" });
+  },
+  async acknowledgeAllAlerts() {
+    return request("/automation/alerts/acknowledge-all", { method: "POST" });
+  },
+  async analyzeValvePhoto(photoId: number) {
+    return request(`/automation/photos/${photoId}/analyze`, { method: "POST" });
   },
 };

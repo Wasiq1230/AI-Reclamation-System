@@ -22,6 +22,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Cpu,
 } from "lucide-react";
 import { getStoredUser, removeAuthToken } from "@/lib/api";
 
@@ -45,6 +46,7 @@ const navGroups: NavGroup[] = [
     title: "Operations",
     items: [
       { label: "Dashboard", href: "/", icon: LayoutDashboard },
+      { label: "Priority & Copilot", href: "/automation", icon: Cpu },
       { label: "Master Register", href: "/jobs", icon: TableProperties },
       { label: "Register Reclamation", href: "/jobs/new", icon: FilePlus2 },
       { label: "Workflow Board", href: "/workflow", icon: KanbanSquare },
@@ -90,7 +92,7 @@ export default function Navigation({ isCollapsed = false, onToggleCollapse }: Na
     return () => window.removeEventListener("auth-changed", onAuthChanged);
   }, []);
 
-  if (pathname === "/login") return null;
+  if (pathname === "/login" || pathname === "/register" || pathname === "/forgot-password") return null;
 
   const handleLogout = () => {
     removeAuthToken();
@@ -99,7 +101,7 @@ export default function Navigation({ isCollapsed = false, onToggleCollapse }: Na
 
   return (
     <aside
-      className={`no-print bg-[#061020] text-slate-300 hidden md:flex flex-col h-screen sticky top-0 border-r border-[#131f37] shrink-0 transition-all duration-300 z-40 ${
+      className={`no-print bg-[#061020] text-slate-300 hidden lg:flex flex-col h-screen sticky top-0 border-r border-[#131f37] shrink-0 transition-all duration-300 z-40 ${
         isCollapsed ? "w-16" : "w-64"
       }`}
     >
@@ -147,8 +149,11 @@ export default function Navigation({ isCollapsed = false, onToggleCollapse }: Na
             {group.items.map((item) => {
               const Icon = item.icon;
               const isActive =
-                pathname === item.href ||
-                (item.href !== "/" && pathname.startsWith(item.href));
+                item.href === "/"
+                  ? pathname === "/"
+                  : item.href === "/jobs"
+                  ? pathname === "/jobs" || /^\/jobs\/(?:edit\/)?\d+/.test(pathname)
+                  : pathname === item.href || pathname.startsWith(item.href + "/");
 
               return (
                 <Link

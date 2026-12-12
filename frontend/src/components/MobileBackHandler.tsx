@@ -95,7 +95,7 @@ export default function MobileBackHandler() {
   return (
     <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-in fade-in slide-in-from-bottom-4 duration-150">
       <div className="px-4 py-2 bg-slate-900/95 text-white text-xs font-semibold rounded-full shadow-2xl border border-slate-700 backdrop-blur-md flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
         <span>Press back again to exit FFC App</span>
       </div>
     </div>

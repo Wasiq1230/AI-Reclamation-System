@@ -7,6 +7,7 @@ from backend.app.models.certificate import Certificate
 from backend.app.models.document import DocumentAttachment
 from backend.app.models.financial import FinancialRecord
 from backend.app.models.audit import AuditLog, SequenceCounter
+from backend.app.models.automation import AlertNotification, SystemAIConfig, CopilotSession, CopilotMessage
 
 __all__ = [
     "Base",
@@ -26,4 +27,8 @@ __all__ = [
     "FinancialRecord",
     "AuditLog",
     "SequenceCounter",
+    "AlertNotification",
+    "SystemAIConfig",
+    "CopilotSession",
+    "CopilotMessage",
 ]

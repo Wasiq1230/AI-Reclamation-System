@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { api, getStoredUser } from "@/lib/api";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -20,12 +21,42 @@ import {
   Eye,
   EyeOff,
   Clock,
+  Cpu,
+  Zap,
+  Trash2,
 } from "lucide-react";
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<"account" | "system">("account");
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<"account" | "system" | "ai">(
+    initialTab === "ai" || initialTab === "system" ? initialTab : "account"
+  );
+
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    if (t === "ai" || t === "system" || t === "account") {
+      setActiveTab(t);
+    }
+  }, [searchParams]);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // AI Engine & LLM Provider State
+  const [aiPresets, setAiPresets] = useState<Record<string, any>>({});
+  const [aiProvider, setAiProvider] = useState("gemini");
+  const [aiModel, setAiModel] = useState("gemini-3.5-flash");
+  const [aiApiKeyInput, setAiApiKeyInput] = useState("");
+  const [aiMaskedKey, setAiMaskedKey] = useState<string | null>(null);
+  const [aiBaseUrl, setAiBaseUrl] = useState("");
+  const [aiTemp, setAiTemp] = useState(0.2);
+  const [aiTimeout, setAiTimeout] = useState(25);
+  const [aiRetries, setAiRetries] = useState(2);
+  const [aiConfigured, setAiConfigured] = useState(false);
+  const [aiConfigSource, setAiConfigSource] = useState("");
+  const [savingAi, setSavingAi] = useState(false);
+  const [testingAi, setTestingAi] = useState(false);
+  const [aiTestResult, setAiTestResult] = useState<any>(null);
 
   // System settings state
   const [settings, setSettings] = useState<any>(null);
@@ -80,6 +111,28 @@ export default function SettingsPage() {
         setVrPrefix(data.default_vr_prefix || "FAB");
         setCertPrefix(data.default_cert_prefix || "CERT");
         setFinEnabled(data.financial_tracking_enabled ?? true);
+
+        if (typeof window !== "undefined") {
+          const sp = new URLSearchParams(window.location.search);
+          if (sp.get("tab") === "ai") setActiveTab("ai");
+          else if (sp.get("tab") === "system") setActiveTab("system");
+        }
+
+        try {
+          const aiCfg = await api.getAiConfig();
+          setAiPresets(aiCfg.presets || {});
+          setAiProvider(aiCfg.provider || "gemini");
+          setAiModel(aiCfg.model_name || "gemini-3.5-flash");
+          setAiBaseUrl(aiCfg.base_url || "");
+          setAiTemp(aiCfg.temperature ?? 0.2);
+          setAiTimeout(aiCfg.timeout_seconds ?? 25);
+          setAiRetries(aiCfg.max_retries ?? 2);
+          setAiConfigured(Boolean(aiCfg.is_configured));
+          setAiConfigSource(aiCfg.config_source || "");
+          setAiMaskedKey(aiCfg.masked_api_key || null);
+        } catch {
+          // non-admin or not ready
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -202,7 +255,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-6">
+    <div className="ffc-page-form">
       <PageHeader
         title="Settings & Personnel Security"
         description="Profile security, authentication credentials, sequential numbering policies, and standard QA specs."
@@ -215,14 +268,14 @@ export default function SettingsPage() {
       />
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 space-x-6 text-xs font-medium">
+      <div className="flex items-center border-b border-slate-200 gap-2 text-xs font-medium overflow-x-auto no-scrollbar whitespace-nowrap">
         <button
           type="button"
           onClick={() => setActiveTab("account")}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-all ${
+          className={`px-3 py-2.5 flex items-center gap-2 border-b-2 rounded-t-lg transition-colors shrink-0 ${
             activeTab === "account"
-              ? "border-slate-900 text-slate-900 font-semibold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-emerald-600 text-slate-950 font-semibold bg-slate-100/70"
+              : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-50"
           }`}
         >
           <User className="w-4 h-4" />
@@ -232,14 +285,33 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={() => setActiveTab("system")}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-all ${
+          className={`px-3 py-2.5 flex items-center gap-2 border-b-2 rounded-t-lg transition-colors shrink-0 ${
             activeTab === "system"
-              ? "border-slate-900 text-slate-900 font-semibold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-emerald-600 text-slate-950 font-semibold bg-slate-100/70"
+              : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-50"
           }`}
         >
           <FileCode className="w-4 h-4" />
           System Policies & Numbering
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("ai")}
+          className={`px-3 py-2.5 flex items-center gap-2 border-b-2 rounded-t-lg transition-colors shrink-0 ${
+            activeTab === "ai"
+              ? "border-emerald-600 text-slate-950 font-semibold bg-slate-100/70"
+              : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+          }`}
+        >
+          <Cpu className="w-4 h-4" />
+          Model &amp; API Settings
+          <span
+            className={`w-2 h-2 rounded-full ${
+              aiConfigured ? "bg-emerald-600" : "bg-amber-500"
+            }`}
+            title={aiConfigured ? "Configured" : "Not configured"}
+          />
         </button>
       </div>
 
@@ -292,24 +364,24 @@ export default function SettingsPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg min-w-0">
                 <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">
                   Staff Member
                 </span>
                 <span className="font-semibold text-slate-900 text-sm mt-0.5 block truncate">
                   {currentUser?.full_name || "Authorized User"}
                 </span>
-                <span className="text-[10px] font-mono text-slate-500">
+                <span className="text-[10px] font-mono text-slate-500 truncate block">
                   @{currentUser?.username || "user"}
                 </span>
               </div>
 
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg min-w-0">
                 <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">
                   Personnel No. (P.No.)
                 </span>
-                <span className="font-mono font-semibold text-emerald-800 text-sm mt-0.5 block">
+                <span className="font-mono font-semibold text-emerald-800 text-sm mt-0.5 block truncate">
                   {currentUser?.p_number || "P-STAFF"}
                 </span>
                 <span className="text-[10px] text-slate-500">
@@ -317,11 +389,11 @@ export default function SettingsPage() {
                 </span>
               </div>
 
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg min-w-0">
                 <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">
                   Authorization Role
                 </span>
-                <span className="font-mono font-bold uppercase text-slate-900 text-sm mt-0.5 block">
+                <span className="font-mono font-bold uppercase text-slate-900 text-sm mt-0.5 block truncate">
                   {currentUser?.role || "Staff"}
                 </span>
                 <span className="text-[10px] text-slate-500">
@@ -329,7 +401,7 @@ export default function SettingsPage() {
                 </span>
               </div>
 
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg min-w-0">
                 <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">
                   Mobile Phone Verification
                 </span>
@@ -699,6 +771,290 @@ export default function SettingsPage() {
             </form>
           )}
         </>
+      )}
+
+      {/* TAB 3: MODEL & API SETTINGS */}
+      {activeTab === "ai" && (
+        <div className="space-y-6">
+          <div className="bg-white rounded-lg p-5 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
+                  Language &amp; Vision Model Provider
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                API keys are encrypted at rest on the backend server using symmetric encryption and are never exposed to the browser.
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded text-[10px] font-mono font-semibold border shrink-0 ${
+                aiConfigured
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : "bg-amber-50 text-amber-800 border-amber-200"
+              }`}
+            >
+              {aiConfigured ? `CONNECTED (${aiConfigSource})` : "NOT CONFIGURED"}
+            </span>
+          </div>
+
+          {!isAdmin ? (
+            <div className="p-8 text-center bg-white border border-slate-200 rounded-xl space-y-2">
+              <ShieldAlert className="w-7 h-7 mx-auto text-amber-500" />
+              <p className="text-xs font-bold text-slate-900">Administrator Role Required</p>
+              <p className="text-xs text-slate-500">Only administrators can configure or test AI provider credentials.</p>
+            </div>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSavingAi(true);
+                setFeedback(null);
+                setAiTestResult(null);
+                try {
+                  const res = await api.updateAiConfig({
+                    provider: aiProvider,
+                    model_name: aiModel,
+                    api_key: aiApiKeyInput.trim() || undefined,
+                    base_url: aiBaseUrl.trim() || undefined,
+                    temperature: Number(aiTemp),
+                    timeout_seconds: Number(aiTimeout),
+                    max_retries: Number(aiRetries),
+                    is_enabled: true,
+                  });
+                  const cfg = res.config;
+                  setAiConfigured(Boolean(cfg?.is_configured));
+                  setAiConfigSource(cfg?.config_source || "");
+                  setAiMaskedKey(cfg?.masked_api_key || null);
+                  setAiApiKeyInput("");
+                  setFeedback({
+                    type: "success",
+                    message: `AI Provider saved (${cfg?.provider?.toUpperCase()} · ${cfg?.model_name}). Click "Test Live AI Connection" to verify.`,
+                  });
+                } catch (err: any) {
+                  setFeedback({ type: "error", message: err.message || "Failed to save AI configuration" });
+                } finally {
+                  setSavingAi(false);
+                }
+              }}
+              className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5 text-xs"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">LLM Provider</label>
+                  <select
+                    value={aiProvider}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setAiProvider(next);
+                      const preset = aiPresets[next];
+                      if (preset) {
+                        setAiModel(preset.default_model || "");
+                        setAiBaseUrl(preset.default_base_url || "");
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-medium focus:outline-none focus:border-emerald-600"
+                  >
+                    <option value="groq">Groq Cloud (Free Trial · Fast)</option>
+                    <option value="gemini">Google Gemini (gemini-3.5-flash / 3.5-flash-lite)</option>
+                    <option value="openai">OpenAI (gpt-4o-mini / gpt-4o)</option>
+                    <option value="openrouter">OpenRouter (Multi-Model Gateway)</option>
+                    <option value="ollama">Local Ollama (127.0.0.1:11434)</option>
+                    <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Model Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={aiModel}
+                    onChange={(e) => setAiModel(e.target.value)}
+                    placeholder="e.g. openai/gpt-oss-120b or qwen/qwen3.8-27b"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+                  />
+                  {aiPresets[aiProvider]?.models?.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {aiPresets[aiProvider].models.map((m: string) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setAiModel(m)}
+                          className="px-1.5 py-0.5 bg-slate-100 hover:bg-emerald-50 border border-slate-200 rounded text-[10px] font-mono text-slate-700"
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="min-h-[20px] flex items-center gap-1.5 text-slate-700 font-semibold mb-1">
+                    <span>API Key</span>
+                    {aiMaskedKey && <span className="text-emerald-700 font-mono text-[11px]">(Saved: {aiMaskedKey})</span>}
+                  </label>
+                  <input
+                    type="password"
+                    value={aiApiKeyInput}
+                    onChange={(e) => setAiApiKeyInput(e.target.value)}
+                    placeholder={
+                      aiProvider === "ollama"
+                        ? "Not required for local Ollama"
+                        : aiMaskedKey
+                        ? "Leave blank to keep existing saved key, or paste new key"
+                        : "Paste your API key (encrypted on save)"
+                    }
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="min-h-[20px] flex items-center text-slate-700 font-semibold mb-1">
+                    API Base URL
+                  </label>
+                  <input
+                    type="text"
+                    value={aiBaseUrl}
+                    onChange={(e) => setAiBaseUrl(e.target.value)}
+                    placeholder="Auto-filled per provider (or custom /v1 endpoint)"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Temperature</label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0"
+                    max="1.5"
+                    value={aiTemp}
+                    onChange={(e) => setAiTemp(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Timeout (sec)</label>
+                  <input
+                    type="number"
+                    min="5"
+                    max="120"
+                    value={aiTimeout}
+                    onChange={(e) => setAiTimeout(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Max Retries</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="5"
+                    value={aiRetries}
+                    onChange={(e) => setAiRetries(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono"
+                  />
+                </div>
+              </div>
+
+              {aiTestResult && (
+                <div
+                  className={`p-3.5 rounded-xl border text-xs space-y-1 ${
+                    aiTestResult.success
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-950"
+                      : "bg-rose-50 border-rose-200 text-rose-900"
+                  }`}
+                >
+                  <p className="font-bold">
+                    {aiTestResult.success
+                      ? `LIVE CONNECTION VERIFIED: ${aiTestResult.provider?.toUpperCase()} (${aiTestResult.model}) in ${aiTestResult.latency_ms}ms`
+                      : `CONNECTION FAILED: ${aiTestResult.error}`}
+                  </p>
+                  {aiTestResult.reply && (
+                    <p className="font-mono text-[11px] text-emerald-800">
+                      Model Echo: &quot;{aiTestResult.reply}&quot;
+                      {aiTestResult.tokens_used ? ` · Tokens: ${aiTestResult.tokens_used}` : ""}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={testingAi}
+                    onClick={async () => {
+                      setTestingAi(true);
+                      setAiTestResult(null);
+                      try {
+                        const res = await api.testAiConfig({
+                          provider: aiProvider,
+                          model_name: aiModel,
+                          api_key: aiApiKeyInput.trim() || undefined,
+                          base_url: aiBaseUrl.trim() || undefined,
+                        });
+                        setAiTestResult(res);
+                      } catch (err: any) {
+                        setAiTestResult({ success: false, error: err.message || "Test failed" });
+                      } finally {
+                        setTestingAi(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition disabled:opacity-50"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>{testingAi ? "Testing Live API..." : "Test Live AI Connection"}</span>
+                  </button>
+
+                  {aiMaskedKey && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await api.updateAiConfig({
+                          provider: aiProvider,
+                          model_name: aiModel,
+                          clear_api_key: true,
+                        });
+                        const cfg = res?.config;
+                        setAiMaskedKey(cfg?.masked_api_key || null);
+                        setAiConfigured(Boolean(cfg?.is_configured));
+                        setAiConfigSource(cfg?.config_source || "");
+                        setAiTestResult(null);
+                        setFeedback({
+                          type: "success",
+                          message: cfg?.is_configured
+                            ? "Database key override cleared; falling back to backend .env configuration."
+                            : "Saved API key cleared.",
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg font-semibold"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Clear Key</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingAi}
+                  className="inline-flex items-center gap-2 px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold transition disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingAi ? "Encrypting & Saving..." : "Save AI Provider"}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       )}
     </div>
   );

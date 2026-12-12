@@ -34,7 +34,14 @@ import {
   UploadCloud,
   Video,
   ArrowRight,
-  Check
+  Check,
+  Cpu,
+  UserCheck,
+  PackagePlus,
+  Gauge,
+  Activity,
+  Image as ImageIcon,
+  TrendingUp
 } from "lucide-react";
 
 const WORKFLOW_STEPS = [
@@ -105,7 +112,14 @@ export default function JobDetailPage() {
   const [testMethod, setTestMethod] = useState("HYDRAULIC");
   const [testPress, setTestPress] = useState(450);
   const [testUnit, setTestUnit] = useState("PSI");
-  const [testResult, setTestResult] = useState("PASS");
+  const [testResult, setTestResult] = useState("AUTO");
+  const [testDuration, setTestDuration] = useState(2);
+  const [testPressureDrop, setTestPressureDrop] = useState(0);
+  const [asmeStandards, setAsmeStandards] = useState<any>(null);
+
+  // AI Automation state
+  const [aiActionBusy, setAiActionBusy] = useState<string | null>(null);
+  const [aiBanner, setAiBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const [currentUser, setCurrentUser] = useState<any>(null);
 
@@ -131,6 +145,10 @@ export default function JobDetailPage() {
   const [inspDamage, setInspDamage] = useState("");
   const [inspCondition, setInspCondition] = useState("Worn / Passing");
   const [inspScope, setInspScope] = useState("");
+  const [inspWallMm, setInspWallMm] = useState("");
+  const [inspPittingMm, setInspPittingMm] = useState("");
+  const [inspRunoutMm, setInspRunoutMm] = useState("");
+  const [inspLeakage, setInspLeakage] = useState("NONE");
   const [inspSaving, setInspSaving] = useState(false);
 
   const openInspectionModal = () => {
@@ -146,6 +164,10 @@ export default function JobDetailPage() {
       setInspCondition("Worn / Passing");
       setInspScope("");
     }
+    setInspWallMm(job?.wall_thickness_measured_mm != null ? String(job.wall_thickness_measured_mm) : "");
+    setInspPittingMm(job?.seat_pitting_depth_mm != null ? String(job.seat_pitting_depth_mm) : "");
+    setInspRunoutMm(job?.stem_runout_mm != null ? String(job.stem_runout_mm) : "");
+    setInspLeakage(job?.leakage_severity || "NONE");
     setShowInspectionModal(true);
   };
 
@@ -159,8 +181,13 @@ export default function JobDetailPage() {
         observed_damage: inspDamage,
         initial_condition: inspCondition,
         recommended_work: inspScope,
+        wall_thickness_measured_mm: inspWallMm ? Number(inspWallMm) : null,
+        seat_pitting_depth_mm: inspPittingMm ? Number(inspPittingMm) : null,
+        stem_runout_mm: inspRunoutMm ? Number(inspRunoutMm) : null,
+        leakage_severity: inspLeakage,
       });
       setShowInspectionModal(false);
+      setAiBanner({ type: "success", text: "Inspection & measurements saved — AI Priority Score & Queue automatically updated!" });
       fetchJob();
     } catch (err: any) {
       alert("Failed to record inspection observations: " + err.message);
@@ -213,7 +240,7 @@ export default function JobDetailPage() {
     photoVideoRef.current = el;
     if (el && photoStreamRef.current) {
       el.srcObject = photoStreamRef.current;
-      el.play().catch((err) => console.log("Video playback error:", err));
+      el.play().catch(() => {});
     }
   }, []);
 
@@ -400,17 +427,99 @@ export default function JobDetailPage() {
   const handleAddTest = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await api.addPressureTest(jobId, {
+      const saved = await api.addPressureTest(jobId, {
         test_category: testCat,
         test_method: testMethod,
         test_pressure: Number(testPress),
         pressure_unit: testUnit,
+        test_duration_minutes: Number(testDuration) || 1,
+        measured_pressure_drop_psi: Number(testPressureDrop) || 0,
         actual_result: testResult,
       });
       setShowTestModal(false);
+      setAiBanner({
+        type: saved.actual_result === "FAIL" ? "error" : "success",
+        text: `${saved.test_category}: ${saved.actual_result} (${saved.compliance_status}) — ${saved.compliance_notes || ""}`,
+      });
       fetchJob();
     } catch (err: any) {
       alert("Failed to record pressure test: " + err.message);
+    }
+  };
+
+  // Load ASME B16.34 / API 598 standards when job loads or test modal opens
+  useEffect(() => {
+    if (!job) return;
+    api
+      .getAsmeStandardsPreview({
+        size: job.size || '4"',
+        pressure_rating: job.pressure_rating || "300#",
+        valve_material: job.valve_material || "WCB Carbon Steel",
+        valve_type: job.valve_type || "Gate",
+      })
+      .then((std) => {
+        setAsmeStandards(std);
+        if (testCat === "BODY_TEST") {
+          setTestPress(std.required_body_shell_psi);
+        } else if (testMethod === "PNEUMATIC") {
+          setTestPress(std.required_seat_pneumatic_psi);
+        } else {
+          setTestPress(std.required_seat_hydro_psi);
+        }
+        setTestDuration(std.required_min_duration_minutes || 1);
+      })
+      .catch(() => {});
+  }, [job?.id, testCat, testMethod]);
+
+  const handleAutoAssignTech = async () => {
+    setAiActionBusy("assign");
+    setAiBanner(null);
+    try {
+      const res = await api.autoAssignTechnician(jobId);
+      setAiBanner({ type: "success", text: res.message });
+      fetchJob();
+    } catch (err: any) {
+      setAiBanner({ type: "error", text: err.message || "Auto-assign failed" });
+    } finally {
+      setAiActionBusy(null);
+    }
+  };
+
+  const handleAutoAddParts = async () => {
+    setAiActionBusy("parts");
+    setAiBanner(null);
+    try {
+      const res = await api.autoPredictParts(jobId);
+      setAiBanner({ type: "success", text: res.message });
+      fetchJob();
+    } catch (err: any) {
+      setAiBanner({ type: "error", text: err.message || "AI Spare Parts prediction failed" });
+    } finally {
+      setAiActionBusy(null);
+    }
+  };
+
+  const handleAnalyzePhoto = async (photoId: number) => {
+    setAiActionBusy(`photo_${photoId}`);
+    try {
+      const res = await api.analyzeValvePhoto(photoId);
+      const warn = res.analysis?.vision_warning;
+      if (warn) {
+        setAiBanner({
+          type: "error",
+          text: `Multimodal vision warning (${warn}). Pixel CV score: ${res.ai_severity_score}/100.`,
+        });
+      } else {
+        setAiBanner({
+          type: "success",
+          text: `Surface inspection complete via ${res.analysis?.engine || "CV"} (Score: ${res.ai_severity_score}/100) — ${res.ai_detected_defects}`,
+        });
+      }
+      fetchJob();
+    } catch (err: any) {
+      setAiBanner({ type: "error", text: err.message || "AI photo audit failed" });
+    } finally {
+      setAiActionBusy(null);
     }
   };
 
@@ -469,7 +578,7 @@ export default function JobDetailPage() {
   const currentStepIdx = WORKFLOW_STEPS.findIndex((s) => s.key === job.status);
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Top Header / Breadcrumb Strip */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
@@ -491,13 +600,13 @@ export default function JobDetailPage() {
             </span>
 
             {job.priority === "EMERGENCY" && (
-              <span className="px-2.5 py-0.5 rounded text-[11px] font-bold font-mono uppercase bg-rose-600 text-white animate-pulse flex items-center gap-1">
-                🚨 EMERGENCY
+              <span className="px-2.5 py-0.5 rounded text-[11px] font-bold font-mono uppercase bg-rose-600 text-white flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3" /> EMERGENCY
               </span>
             )}
             {job.priority === "URGENT" && (
               <span className="px-2.5 py-0.5 rounded text-[11px] font-bold font-mono uppercase bg-amber-500 text-white flex items-center gap-1">
-                ⚡ URGENT
+                URGENT
               </span>
             )}
             {job.priority === "HIGH" && (
@@ -716,6 +825,131 @@ export default function JobDetailPage() {
               <div className="pt-2 border-t border-slate-100 text-xs">
                 <span className="text-slate-400 block text-[10px] uppercase font-mono">General Remarks</span>
                 <p className="text-slate-700 mt-0.5 leading-relaxed">{job.general_remarks}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Engineering Evaluation, Cost Analysis & Scheduling Panel */}
+          <div className="bg-white text-slate-900 border border-slate-200 rounded-lg p-5 space-y-4 shadow-2xs">
+            {aiBanner && (
+              <div
+                className={`p-3 rounded-lg text-xs font-medium flex items-center justify-between gap-2 ${
+                  aiBanner.type === "success"
+                    ? "bg-emerald-50 border border-emerald-200 text-emerald-900"
+                    : "bg-rose-50 border border-rose-200 text-rose-800"
+                }`}
+              >
+                <span>{aiBanner.text}</span>
+                <button type="button" onClick={() => setAiBanner(null)} className="text-[10px] underline">
+                  Hide
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-mono flex flex-col items-center justify-center shrink-0">
+                  <span className="text-lg font-bold leading-none text-emerald-700">{Math.round(job.ai_priority_score ?? 35)}</span>
+                  <span className="text-[9px] font-semibold text-slate-400">/100</span>
+                </div>
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 text-slate-900">
+                    <Cpu className="w-4 h-4 text-emerald-700" />
+                    Engineering Evaluation &amp; Cost Analysis
+                  </span>
+                  <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                    {job.ai_priority_reasoning || "Evaluated via FFC Engineering Risk Matrix"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleAutoAssignTech}
+                  disabled={aiActionBusy !== null}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold transition disabled:opacity-50"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{aiActionBusy === "assign" ? "Assigning..." : "Auto-Assign Tech"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAutoAddParts}
+                  disabled={aiActionBusy !== null}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
+                >
+                  <PackagePlus className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{aiActionBusy === "parts" ? "Predicting..." : "Predict Parts"}</span>
+                </button>
+              </div>
+            </div>
+
+            {job.ai_condemn_recommended && (
+              <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg flex items-center gap-2.5 text-xs text-amber-950 font-semibold">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>SCRAP / CONDEMN RECOMMENDATION: {job.ai_condemn_reason}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-2.5 bg-slate-50 border border-slate-200/80 rounded-lg">
+                <span className="text-[10px] text-slate-500 uppercase block">Assigned Tech</span>
+                <span className="font-bold text-slate-900">{job.technician_name || "Unassigned"}</span>
+              </div>
+              <div className="p-2.5 bg-slate-50 border border-slate-200/80 rounded-lg">
+                <span className="text-[10px] text-slate-500 uppercase block">Est. Turnaround</span>
+                <span className="font-mono font-bold text-emerald-700">{job.ai_estimated_hours || "—"} hrs</span>
+              </div>
+              <div className="p-2.5 bg-slate-50 border border-slate-200/80 rounded-lg">
+                <span className="text-[10px] text-slate-500 uppercase block">Est. Reclaim Cost</span>
+                <span className="font-mono font-bold text-slate-900">
+                  PKR {Math.round(job.ai_estimated_repair_cost || 0).toLocaleString()}
+                </span>
+              </div>
+              <div className="p-2.5 bg-slate-50 border border-slate-200/80 rounded-lg">
+                <span className="text-[10px] text-slate-500 uppercase block">New Replacement</span>
+                <span className="font-mono font-bold text-slate-700">
+                  PKR {Math.round(job.ai_new_valve_cost || 0).toLocaleString()}
+                </span>
+              </div>
+            </div>
+
+            {(job.wall_thickness_loss_pct != null || job.seat_pitting_depth_mm != null || job.stem_runout_mm != null || (job.leakage_severity && job.leakage_severity !== "NONE")) && (
+              <div className="flex flex-wrap gap-2 text-[11px] font-mono pt-1">
+                {job.wall_thickness_nominal_mm != null && (
+                  <span className="px-2 py-0.5 bg-slate-100 text-slate-700 border border-slate-200 rounded">Nominal WT: {job.wall_thickness_nominal_mm}mm</span>
+                )}
+                {job.wall_thickness_measured_mm != null && (
+                  <span className="px-2 py-0.5 bg-slate-100 text-slate-700 border border-slate-200 rounded">Measured WT: {job.wall_thickness_measured_mm}mm</span>
+                )}
+                {job.wall_thickness_loss_pct != null && (
+                  <span className="px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded">Loss: {job.wall_thickness_loss_pct}%</span>
+                )}
+                {job.seat_pitting_depth_mm != null && (
+                  <span className="px-2 py-0.5 bg-rose-50 text-rose-800 border border-rose-200 rounded">Seat Pitting: {job.seat_pitting_depth_mm}mm</span>
+                )}
+                {job.stem_runout_mm != null && (
+                  <span className="px-2 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded">Stem Runout: {job.stem_runout_mm}mm</span>
+                )}
+                {job.leakage_severity && job.leakage_severity !== "NONE" && (
+                  <span className="px-2 py-0.5 bg-rose-50 text-rose-800 border border-rose-200 rounded">Leakage: {job.leakage_severity}</span>
+                )}
+              </div>
+            )}
+
+            {job.materials && job.materials.length > 0 && (
+              <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  Logged / Predicted Spare Parts ({job.materials.length})
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {job.materials.map((m: any) => (
+                    <span key={m.id} className="px-2 py-0.5 bg-slate-50 border border-slate-200 rounded text-[10px] text-slate-700">
+                      {m.part_name} ({m.quantity} {m.unit})
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -1022,16 +1256,51 @@ export default function JobDetailPage() {
                           {p.work_description}
                         </p>
 
+                        {/* Surface Inspection Telemetry */}
+                        {p.ai_analysis_json && (() => {
+                          try {
+                            const cv = JSON.parse(p.ai_analysis_json);
+                            return (
+                              <div className="p-2.5 bg-slate-50 border border-slate-200 text-slate-800 rounded text-[10px] space-y-1">
+                                <div className="flex items-center justify-between font-mono">
+                                  <span className="text-emerald-700 font-bold flex items-center gap-1">
+                                    <Activity className="w-3 h-3" /> Surface Score: {Math.round(p.ai_severity_score || 0)}/100
+                                  </span>
+                                  <span className="text-slate-500">Rust {cv.rust_coverage_pct}% · Smooth {cv.smoothness_score}/100</span>
+                                </div>
+                                {cv.restoration_comparison && (
+                                  <p className="text-emerald-700 font-mono">
+                                    Restoration Delta: {cv.restoration_comparison.rust_reduction_pct >= 0 ? `-${cv.restoration_comparison.rust_reduction_pct}% rust` : ""} ({cv.restoration_comparison.qa_visual_verdict})
+                                  </p>
+                                )}
+                                <p className="text-slate-600 leading-snug">{p.ai_detected_defects}</p>
+                              </div>
+                            );
+                          } catch {
+                            return null;
+                          }
+                        })()}
+
                         <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
                           <span>{p.performed_by_name || "Technician"} · {p.department_name || "Fab Shop"}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePhoto(p.id)}
-                            className="text-slate-400 hover:text-rose-600"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleAnalyzePhoto(p.id)}
+                              disabled={aiActionBusy === `photo_${p.id}`}
+                              className="text-emerald-700 hover:text-emerald-900 font-semibold"
+                            >
+                              {aiActionBusy === `photo_${p.id}` ? "Analyzing..." : "Analyze Surface"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePhoto(p.id)}
+                              className="text-slate-400 hover:text-rose-600"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1117,9 +1386,21 @@ export default function JobDetailPage() {
                   <tbody className="divide-y divide-slate-100">
                     {job.tests.map((t: any) => (
                       <tr key={t.id}>
-                        <td className="py-2.5 font-semibold text-slate-800">{t.test_category.replace(/_/g, " ")}</td>
+                        <td className="py-2.5 font-semibold text-slate-800">
+                          <div>{t.test_category.replace(/_/g, " ")}</div>
+                          {t.compliance_notes && (
+                            <div className="text-[10px] font-normal text-slate-500 max-w-xs">{t.compliance_notes}</div>
+                          )}
+                        </td>
                         <td className="py-2.5 text-slate-600">{t.test_method}</td>
-                        <td className="py-2.5 font-mono font-bold text-slate-900">{t.test_pressure} {t.pressure_unit}</td>
+                        <td className="py-2.5 font-mono font-bold text-slate-900">
+                          <div>{t.test_pressure} {t.pressure_unit}</div>
+                          {t.required_standard_pressure && (
+                            <div className="text-[10px] font-normal text-slate-400">
+                              ASME Target: {t.required_standard_pressure} PSI
+                            </div>
+                          )}
+                        </td>
                         <td className="py-2.5">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono uppercase ${
@@ -1130,6 +1411,9 @@ export default function JobDetailPage() {
                           >
                             {t.actual_result}
                           </span>
+                          {t.compliance_status && (
+                            <div className="text-[9px] font-mono text-slate-500 mt-0.5">{t.compliance_status}</div>
+                          )}
                         </td>
                         <td className="py-2.5 text-slate-500">{t.inspector_name || "Inspector"}</td>
                       </tr>
@@ -1455,7 +1739,18 @@ export default function JobDetailPage() {
       {showTestModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 border border-slate-200">
-            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide">Record Pressure Test</h3>
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide flex items-center gap-2">
+              <Gauge className="w-4 h-4 text-emerald-600" />
+              Record Pressure Test (ASME B16.34 / API 598)
+            </h3>
+            {asmeStandards && (
+              <div className="p-2.5 bg-slate-50 border border-slate-200 text-slate-800 rounded-lg text-[11px] font-mono space-y-0.5">
+                <p className="text-emerald-700 font-bold">{asmeStandards.standard}</p>
+                <p>
+                  Target Shell: {asmeStandards.required_body_shell_psi} PSI · Seat Hydro: {asmeStandards.required_seat_hydro_psi} PSI · Hold &ge; {asmeStandards.required_min_duration_minutes}m
+                </p>
+              </div>
+            )}
             <form onSubmit={handleAddTest} className="space-y-4 text-xs">
               <div>
                 <label className="block text-slate-700 font-semibold mb-1">Test Category</label>
@@ -1483,37 +1778,62 @@ export default function JobDetailPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-1">Result</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Validation Mode / Result</label>
                   <select
                     value={testResult}
                     onChange={(e) => setTestResult(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:border-emerald-600 bg-white font-semibold"
                   >
-                    <option value="PASS">PASS (Zero Leakage)</option>
-                    <option value="FAIL">FAIL (Leaking)</option>
+                    <option value="AUTO">AUTO (ASME/API Validate)</option>
+                    <option value="PASS">Manual PASS (Zero Leakage)</option>
+                    <option value="FAIL">Manual FAIL (Leaking)</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="sm:col-span-2">
                   <label className="block text-slate-700 font-semibold mb-1">Test Pressure</label>
                   <input
                     type="number"
                     value={testPress}
                     onChange={(e) => setTestPress(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-emerald-600"
+                    className="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-emerald-600 font-mono"
                   />
                 </div>
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">Unit</label>
-                  <input
-                    type="text"
+                  <select
                     value={testUnit}
                     onChange={(e) => setTestUnit(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-emerald-600"
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded bg-white"
+                  >
+                    <option value="PSI">PSI</option>
+                    <option value="BAR">BAR</option>
+                    <option value="KG/CM2">KG/CM2</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Hold (min)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={testDuration}
+                    onChange={(e) => setTestDuration(Number(e.target.value))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded font-mono"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">Measured Pressure Drop (PSI)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={testPressureDrop}
+                  onChange={(e) => setTestPressureDrop(Number(e.target.value))}
+                  className="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:outline-none focus:border-emerald-600"
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -1528,7 +1848,7 @@ export default function JobDetailPage() {
                   type="submit"
                   className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold shadow-xs"
                 >
-                  Save Test Record
+                  Validate &amp; Save Test
                 </button>
               </div>
             </form>
@@ -1615,7 +1935,7 @@ export default function JobDetailPage() {
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute top-2 left-2 bg-black/70 px-2 py-0.5 rounded text-[10px] text-emerald-400 font-bold flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                         LIVE CAMERA
                       </div>
                       <div className="absolute bottom-3 inset-x-0 flex items-center justify-center gap-2">
@@ -1658,8 +1978,8 @@ export default function JobDetailPage() {
                           }}
                           className="flex-1 py-2 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded text-xs font-semibold transition-colors cursor-pointer text-center shadow-2xs flex items-center justify-center gap-1.5 active:scale-98"
                         >
-                          <UploadCloud className="w-3.5 h-3.5 text-slate-500" />
-                          <span>🖼️ Choose from Gallery</span>
+                          <ImageIcon className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Choose from Gallery</span>
                         </button>
                         <button
                           type="button"
@@ -1945,6 +2265,57 @@ export default function JobDetailPage() {
                     onChange={(e) => setInspScope(e.target.value)}
                     className="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-emerald-600"
                   />
+                </div>
+              </div>
+
+              {/* Dimensional Measurements for Live AI Re-Prioritization */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Measured Wall (mm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={inspWallMm}
+                    onChange={(e) => setInspWallMm(e.target.value)}
+                    placeholder="mm"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Seat Pitting (mm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={inspPittingMm}
+                    onChange={(e) => setInspPittingMm(e.target.value)}
+                    placeholder="mm"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Stem Runout (mm)</label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    value={inspRunoutMm}
+                    onChange={(e) => setInspRunoutMm(e.target.value)}
+                    placeholder="mm"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Leakage</label>
+                  <select
+                    value={inspLeakage}
+                    onChange={(e) => setInspLeakage(e.target.value)}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded bg-white"
+                  >
+                    <option value="NONE">None</option>
+                    <option value="WEEPING">Weeping</option>
+                    <option value="PASSING">Passing</option>
+                    <option value="JETTING">Jetting</option>
+                    <option value="BLOW_BY">Blow-By</option>
+                  </select>
                 </div>
               </div>
 

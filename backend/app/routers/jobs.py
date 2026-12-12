@@ -7,11 +7,14 @@ from backend.app.models.job import ReclamationJob, StatusHistory, JobAssignment
 from backend.app.models.organization import Plant, Department, ExternalCustomer
 from backend.app.models.user import User
 from backend.app.models.certificate import Certificate
+from backend.app.models.technical import InspectionRecord, MaterialPart
 from backend.app.schemas.job import JobCreate, JobUpdate, JobOut, JobDetailOut, StatusUpdate
 from backend.app.services.auth import get_current_user, require_roles
 from backend.app.services.id_generator import generate_next_sequence_id
 from backend.app.services.audit_service import record_audit_log
 from backend.app.services.export_service import export_jobs_to_csv, export_jobs_to_excel
+from backend.app.services.ai_engine import apply_ai_to_job, recommend_technician
+from backend.app.services.alert_service import create_and_dispatch_alert
 
 router = APIRouter(prefix="/jobs", tags=["Reclamation Jobs"])
 
@@ -22,8 +25,8 @@ VALID_STATUSES = [
     "ON_HOLD", "CANCELLED"
 ]
 
-def format_job_out(job: ReclamationJob) -> dict:
-    """Helper to convert ReclamationJob model into JobOut schema dict with resolved names."""
+def format_job_out(job: ReclamationJob, queue_rank: Optional[int] = None) -> dict:
+    """Helper to convert ReclamationJob model into JobOut schema dict with resolved names & AI telemetry."""
     latest_cert = None
     if job.certificates:
         # find the highest revision or most recent
@@ -58,6 +61,25 @@ def format_job_out(job: ReclamationJob) -> dict:
         "additional_technical_desc": job.additional_technical_desc,
         "general_remarks": job.general_remarks,
         "operation_categories": job.operation_categories,
+        "wall_thickness_nominal_mm": job.wall_thickness_nominal_mm,
+        "wall_thickness_measured_mm": job.wall_thickness_measured_mm,
+        "wall_thickness_loss_pct": job.wall_thickness_loss_pct,
+        "seat_pitting_depth_mm": job.seat_pitting_depth_mm,
+        "stem_runout_mm": job.stem_runout_mm,
+        "leakage_severity": job.leakage_severity or "NONE",
+        "operating_temp_c": job.operating_temp_c,
+        "operating_pressure_psi": job.operating_pressure_psi,
+        "auto_priority_enabled": bool(job.auto_priority_enabled) if job.auto_priority_enabled is not None else True,
+        "ai_priority_score": float(job.ai_priority_score) if job.ai_priority_score is not None else 35.0,
+        "ai_priority_reasoning": job.ai_priority_reasoning,
+        "ai_recommended_operations": job.ai_recommended_operations,
+        "ai_estimated_hours": job.ai_estimated_hours,
+        "ai_condemn_recommended": bool(job.ai_condemn_recommended),
+        "ai_condemn_reason": job.ai_condemn_reason,
+        "ai_estimated_repair_cost": job.ai_estimated_repair_cost,
+        "ai_new_valve_cost": job.ai_new_valve_cost,
+        "ai_last_evaluated_at": job.ai_last_evaluated_at,
+        "queue_rank": queue_rank,
         "is_archived": job.is_archived,
         "created_by_id": job.created_by_id,
         "created_at": job.created_at,
@@ -86,6 +108,8 @@ def list_jobs(
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
     include_archived: bool = False,
+    sort_by: str = Query("ai_priority", description="ai_priority, newest, or deadline"),
+    condemn_only: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -120,6 +144,8 @@ def list_jobs(
         query = query.filter(ReclamationJob.date_received >= date_from)
     if date_to:
         query = query.filter(ReclamationJob.date_received <= date_to)
+    if condemn_only:
+        query = query.filter(ReclamationJob.ai_condemn_recommended == True)
 
     if search:
         search_pattern = f"%{search}%"
@@ -133,14 +159,23 @@ def list_jobs(
         )
 
     total_count = query.count()
-    jobs = query.order_by(ReclamationJob.id.desc()).offset((page - 1) * limit).limit(limit).all()
+    start_idx = (page - 1) * limit
+    if sort_by == "newest":
+        ordered_q = query.order_by(ReclamationJob.id.desc())
+    elif sort_by == "deadline":
+        ordered_q = query.order_by(ReclamationJob.required_completion_date.asc().nullslast(), ReclamationJob.ai_priority_score.desc(), ReclamationJob.id.desc())
+    else:
+        ordered_q = query.order_by(ReclamationJob.ai_priority_score.desc(), ReclamationJob.id.desc())
+
+    jobs = ordered_q.offset(start_idx).limit(limit).all()
 
     return {
-        "items": [format_job_out(j) for j in jobs],
+        "items": [format_job_out(j, queue_rank=(start_idx + idx + 1)) for idx, j in enumerate(jobs)],
         "total": total_count,
         "page": page,
         "limit": limit,
-        "pages": (total_count + limit - 1) // limit if total_count > 0 else 1
+        "pages": (total_count + limit - 1) // limit if total_count > 0 else 1,
+        "sort_by": sort_by
     }
 
 @router.post("", response_model=JobOut)
@@ -191,14 +226,94 @@ def register_reclamation_job(
     # Atomic Sequence Generation inside transaction
     tracking_id = generate_next_sequence_id(db)
 
+    job_payload = job_in.model_dump(exclude={"auto_assign_technician", "auto_create_parts", "reported_problem", "observed_damage"})
+    raw_prio = (job_in.priority or "AUTO").upper()
+    has_measurements = any([
+        job_in.wall_thickness_nominal_mm,
+        job_in.wall_thickness_measured_mm,
+        job_in.wall_thickness_loss_pct,
+        job_in.seat_pitting_depth_mm,
+        job_in.stem_runout_mm,
+        (job_in.leakage_severity and job_in.leakage_severity != "NONE"),
+    ])
+    # Only auto-assign priority when priority is "AUTO" OR when measurements are provided with default priority
+    is_auto_prio = (raw_prio == "AUTO") or (bool(job_in.auto_priority_enabled) and raw_prio == "NORMAL" and has_measurements)
+    if raw_prio == "AUTO":
+        job_payload["priority"] = "NORMAL"
+
     new_job = ReclamationJob(
         tracking_id=tracking_id,
         created_by_id=current_user.id,
         status="RECEIVED",
-        **job_in.model_dump()
+        **job_payload
     )
+    new_job.auto_priority_enabled = is_auto_prio
     db.add(new_job)
     db.flush()
+
+    # Optional initial inspection observations from intake form/voice
+    if job_in.reported_problem or job_in.observed_damage or any([
+        job_in.wall_thickness_measured_mm, job_in.seat_pitting_depth_mm, job_in.stem_runout_mm
+    ]):
+        init_insp = InspectionRecord(
+            job_id=new_job.id,
+            inspection_type="INITIAL",
+            reported_problem=job_in.reported_problem,
+            observed_damage=job_in.observed_damage,
+            wall_thickness_measured_mm=job_in.wall_thickness_measured_mm,
+            seat_pitting_depth_mm=job_in.seat_pitting_depth_mm,
+            stem_runout_mm=job_in.stem_runout_mm,
+            leakage_severity=job_in.leakage_severity,
+            inspector_id=current_user.id,
+            inspector_name=current_user.full_name,
+        )
+        db.add(init_insp)
+        db.flush()
+
+    # Run Hybrid AI Engineering Priority, Condemn ROI & Operations Prediction
+    ai_eval = apply_ai_to_job(new_job, db=db, respect_manual_priority=not is_auto_prio, use_llm=True)
+
+    # Auto-assign technician if requested and not manually picked
+    if job_in.auto_assign_technician and not new_job.assigned_technician_id:
+        tech_rec = recommend_technician(db, ai_eval.get("recommended_operations"))
+        if tech_rec.get("recommended"):
+            new_job.assigned_technician_id = tech_rec["recommended"]["technician_id"]
+
+    # Auto-create predicted spare parts if requested
+    if job_in.auto_create_parts:
+        for p in ai_eval.get("recommended_parts", []):
+            db.add(MaterialPart(
+                job_id=new_job.id,
+                part_name=p["part_name"],
+                description=p.get("description"),
+                warehouse_code=p.get("warehouse_code"),
+                quantity=p.get("quantity", 1.0),
+                unit=p.get("unit", "EA"),
+                status=p.get("status", "REPLACED"),
+                remarks=f"AI Auto-Predicted (Est. PKR {p.get('estimated_cost_pkr', 0):,.0f})",
+            ))
+
+    # Dispatch real-time alerts for EMERGENCY or CONDEMN warnings
+    if new_job.priority == "EMERGENCY":
+        create_and_dispatch_alert(
+            db,
+            alert_type="EMERGENCY_TRIAGE",
+            severity="CRITICAL",
+            title=f"Emergency Priority Valve Intake: {tracking_id}",
+            message=f"{new_job.valve_description} scored {new_job.ai_priority_score}/100. {new_job.ai_priority_reasoning}",
+            job_id=new_job.id,
+            tracking_id=tracking_id,
+        )
+    if new_job.ai_condemn_recommended:
+        create_and_dispatch_alert(
+            db,
+            alert_type="CONDEMN_WARNING",
+            severity="HIGH",
+            title=f"Condemn / Scrap Evaluation Flagged: {tracking_id}",
+            message=new_job.ai_condemn_reason or "Valve exceeded safety wall-loss or >65% repair-to-replacement cost threshold.",
+            job_id=new_job.id,
+            tracking_id=tracking_id,
+        )
 
     # Initial status history record
     initial_status = StatusHistory(
@@ -212,7 +327,13 @@ def register_reclamation_job(
 
     record_audit_log(
         db, current_user, "CREATE", "ReclamationJob", str(new_job.id),
-        {"tracking_id": tracking_id, "source": new_job.source, "valve_desc": new_job.valve_description}
+        {
+            "tracking_id": tracking_id,
+            "source": new_job.source,
+            "valve_desc": new_job.valve_description,
+            "ai_priority_score": new_job.ai_priority_score,
+            "priority": new_job.priority,
+        }
     )
     db.commit()
     db.refresh(new_job)
@@ -269,6 +390,10 @@ def get_job_detail(
             "file_name": p.file_name,
             "file_size": p.file_size,
             "content_type": p.content_type,
+            "image_data_url": p.image_data_url,
+            "ai_analysis_json": p.ai_analysis_json,
+            "ai_severity_score": p.ai_severity_score,
+            "ai_detected_defects": p.ai_detected_defects,
             "taken_at": p.taken_at,
             "uploaded_by_id": p.uploaded_by_id,
             "created_at": p.created_at,
@@ -322,7 +447,38 @@ def update_job_details(
             raise HTTPException(status_code=400, detail="Invalid Plant and Department combination")
 
     for k, v in update_dict.items():
+        if k == "priority" and (v or "").upper() == "AUTO":
+            job.auto_priority_enabled = True
+            continue
         setattr(job, k, v)
+
+    manual_prio_set = "priority" in update_dict and (update_dict.get("priority") or "").upper() != "AUTO"
+    if manual_prio_set:
+        job.auto_priority_enabled = False
+
+    # Automatically re-run AI Evaluation whenever measurements or technical specs change
+    apply_ai_to_job(job, db=db, respect_manual_priority=manual_prio_set or not bool(job.auto_priority_enabled), use_llm=True)
+
+    if job.priority == "EMERGENCY":
+        create_and_dispatch_alert(
+            db,
+            alert_type="EMERGENCY_TRIAGE",
+            severity="CRITICAL",
+            title=f"Emergency Priority Updated: {job.tracking_id}",
+            message=f"{job.valve_description} scored {job.ai_priority_score}/100. {job.ai_priority_reasoning}",
+            job_id=job.id,
+            tracking_id=job.tracking_id,
+        )
+    if job.ai_condemn_recommended:
+        create_and_dispatch_alert(
+            db,
+            alert_type="CONDEMN_WARNING",
+            severity="HIGH",
+            title=f"Condemn / Scrap Evaluation Flagged: {job.tracking_id}",
+            message=job.ai_condemn_reason or "Valve exceeded safety wall-loss or >65% repair cost threshold.",
+            job_id=job.id,
+            tracking_id=job.tracking_id,
+        )
 
     # Synchronize unissued certificates with updated valve information
     for cert in (job.certificates or []):
@@ -414,6 +570,7 @@ def export_csv(
     priority: Optional[str] = None,
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
+    condemn_only: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -440,6 +597,8 @@ def export_csv(
         query = query.filter(ReclamationJob.date_received >= date_from)
     if date_to:
         query = query.filter(ReclamationJob.date_received <= date_to)
+    if condemn_only:
+        query = query.filter(ReclamationJob.ai_condemn_recommended == True)
 
     if search:
         search_pattern = f"%{search}%"
@@ -477,6 +636,7 @@ def export_excel(
     priority: Optional[str] = None,
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
+    condemn_only: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -503,6 +663,8 @@ def export_excel(
         query = query.filter(ReclamationJob.date_received >= date_from)
     if date_to:
         query = query.filter(ReclamationJob.date_received <= date_to)
+    if condemn_only:
+        query = query.filter(ReclamationJob.ai_condemn_recommended == True)
 
     if search:
         search_pattern = f"%{search}%"

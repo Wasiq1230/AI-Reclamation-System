@@ -122,7 +122,7 @@ export default function UsersPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Personnel & Access Control"
@@ -147,11 +147,11 @@ export default function UsersPage() {
       />
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 text-xs">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2.5 text-xs overflow-x-auto no-scrollbar whitespace-nowrap">
         <button
           type="button"
           onClick={() => setStatusFilter("ALL")}
-          className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+          className={`px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
             statusFilter === "ALL"
               ? "bg-slate-900 text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -163,7 +163,7 @@ export default function UsersPage() {
         <button
           type="button"
           onClick={() => setStatusFilter("PENDING")}
-          className={`px-3 py-1.5 rounded-md font-medium transition-colors flex items-center gap-1.5 ${
+          className={`px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5 shrink-0 ${
             statusFilter === "PENDING"
               ? "bg-amber-600 text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -187,7 +187,7 @@ export default function UsersPage() {
         <button
           type="button"
           onClick={() => setStatusFilter("ACTIVE")}
-          className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+          className={`px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
             statusFilter === "ACTIVE"
               ? "bg-emerald-700 text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -199,7 +199,7 @@ export default function UsersPage() {
         <button
           type="button"
           onClick={() => setStatusFilter("SUSPENDED")}
-          className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+          className={`px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
             statusFilter === "SUSPENDED"
               ? "bg-rose-700 text-white"
               : "text-slate-600 hover:bg-slate-100"
@@ -210,7 +210,7 @@ export default function UsersPage() {
       </div>
 
       {/* Users Table */}
-      <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>

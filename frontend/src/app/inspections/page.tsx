@@ -48,7 +48,7 @@ export default function InspectionsHubPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Quality Inspection & Hydro Testing"
@@ -70,8 +70,8 @@ export default function InspectionsHubPage() {
       />
 
       {/* Overview Testing Specifications Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="p-4 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-1">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="p-4 sm:p-5 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1">
           <div className="flex items-center justify-between text-xs text-slate-400 font-mono uppercase">
             <span>Seat Test U/S (Upstream)</span>
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -80,7 +80,7 @@ export default function InspectionsHubPage() {
           <p className="text-[11px] text-slate-500">Hydraulic & pneumatic upstream seat leakage check at working pressure rating.</p>
         </div>
 
-        <div className="p-4 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-1">
+        <div className="p-4 sm:p-5 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1">
           <div className="flex items-center justify-between text-xs text-slate-400 font-mono uppercase">
             <span>Seat Test D/S (Downstream)</span>
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -89,7 +89,7 @@ export default function InspectionsHubPage() {
           <p className="text-[11px] text-slate-500">Reverse direction seat leak test verifying bi-directional closure sealing.</p>
         </div>
 
-        <div className="p-4 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-1">
+        <div className="p-4 sm:p-5 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1">
           <div className="flex items-center justify-between text-xs text-slate-400 font-mono uppercase">
             <span>Body Shell Hydro Test</span>
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -100,12 +100,12 @@ export default function InspectionsHubPage() {
       </div>
 
       {/* Testing Queue Table */}
-      <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
             Valves Requiring Testing & QA Certification ({testingJobs.length})
           </span>
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <button
               onClick={() => setFilterPhase("TESTING")}
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
@@ -172,7 +172,7 @@ export default function InspectionsHubPage() {
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-slate-900">{j.valve_description}</span>
                           {isEmergency && (
-                            <span className="text-[9px] font-mono font-bold text-white bg-rose-600 px-1.5 py-0.2 rounded uppercase animate-pulse">
+                            <span className="text-[9px] font-mono font-bold text-white bg-rose-600 px-1.5 py-0.5 rounded uppercase">
                               Emergency
                             </span>
                           )}

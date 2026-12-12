@@ -316,7 +316,7 @@ export default function EditReclamationJobPage() {
   }
 
   return (
-    <div className="p-6 sm:p-8 max-w-5xl mx-auto space-y-6">
+    <div className="ffc-page-form">
       {/* Header */}
       <PageHeader
         title={`Edit ${trackingId}`}
@@ -380,7 +380,7 @@ export default function EditReclamationJobPage() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Section 1: Origin & Priority */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <Building2 className="w-4 h-4 text-slate-400" />
@@ -525,7 +525,7 @@ export default function EditReclamationJobPage() {
         </div>
 
         {/* Section 2: Technical Specifications */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <Wrench className="w-4 h-4 text-slate-400" />
@@ -663,7 +663,7 @@ export default function EditReclamationJobPage() {
         </div>
 
         {/* Section 3: Operation Categories */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
               <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">

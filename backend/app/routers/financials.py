@@ -377,6 +377,12 @@ def get_job_financials(
     current_user: User = Depends(require_roles(["admin", "viewer"]))
 ):
     """Retrieve or initialize financial record for a specific job."""
+    job = db.query(ReclamationJob).filter(ReclamationJob.id == job_id).first()
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Valve reclamation job #{job_id} not found"
+        )
     fin = db.query(FinancialRecord).filter(FinancialRecord.job_id == job_id).first()
     if not fin:
         # Create empty record if none exists
@@ -394,10 +400,17 @@ def update_job_financials(
     current_user: User = Depends(require_roles(["admin"]))
 ):
     """Update financial record by job ID."""
+    job = db.query(ReclamationJob).filter(ReclamationJob.id == job_id).first()
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Valve reclamation job #{job_id} not found"
+        )
     fin = db.query(FinancialRecord).filter(FinancialRecord.job_id == job_id).first()
     if not fin:
         fin = FinancialRecord(job_id=job_id)
         db.add(fin)
+        db.flush()
 
     update_dict = fin_update.model_dump(exclude_unset=True)
     for k, v in update_dict.items():
@@ -405,6 +418,7 @@ def update_job_financials(
 
     fin.calculate_balance()
     fin.updated_at = datetime.utcnow()
+    db.flush()
     record_audit_log(db, current_user, "UPDATE", "FinancialRecord", str(fin.id), {"job_id": job_id})
     db.commit()
     db.refresh(fin)

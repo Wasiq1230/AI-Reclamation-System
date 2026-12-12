@@ -81,7 +81,7 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Reports & Analytics Ledger"
@@ -158,7 +158,7 @@ export default function ReportsPage() {
       {/* Date Range Filter Bar */}
       <form
         onSubmit={handleFilterSubmit}
-        className="p-3 bg-white border border-slate-200 rounded-lg shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs"
+        className="p-3.5 bg-white border border-slate-200 rounded-xl shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs"
       >
         <div className="flex items-center gap-2">
           <Calendar className="w-3.5 h-3.5 text-slate-400" />
@@ -206,7 +206,7 @@ export default function ReportsPage() {
       </form>
 
       {/* Disaggregated Plant 1 Report Table */}
-      <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
         <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-2">
             <Factory className="w-4 h-4 text-emerald-600" />
@@ -250,7 +250,7 @@ export default function ReportsPage() {
       </div>
 
       {/* Disaggregated Plant 2 Report Table */}
-      <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
         <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-2">
             <Factory className="w-4 h-4 text-slate-700" />
@@ -294,30 +294,30 @@ export default function ReportsPage() {
       </div>
 
       {/* Automatic Totals Reconciliation */}
-      <div className="p-4 bg-slate-900 text-white rounded-lg shadow-2xs space-y-3">
-        <span className="text-[10px] font-mono uppercase text-emerald-400 block tracking-wider font-bold">
+      <div className="p-4 sm:p-5 bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xs space-y-3">
+        <span className="text-[10px] font-mono uppercase text-emerald-700 block tracking-wider font-bold">
           Executive Aggregate Reconciliation
         </span>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-xs">
           <div>
-            <span className="text-slate-400 block text-[10px] font-mono uppercase">FFC Plant 1 Jobs</span>
-            <span className="text-xl font-bold font-mono text-white">{metrics?.plant1_metric?.total_jobs || 0}</span>
+            <span className="text-slate-500 block text-[10px] font-mono uppercase">FFC Plant 1 Jobs</span>
+            <span className="text-xl font-bold font-mono text-slate-900">{metrics?.plant1_metric?.total_jobs || 0}</span>
           </div>
           <div>
-            <span className="text-slate-400 block text-[10px] font-mono uppercase">FFC Plant 2 Jobs</span>
-            <span className="text-xl font-bold font-mono text-white">{metrics?.plant2_metric?.total_jobs || 0}</span>
+            <span className="text-slate-500 block text-[10px] font-mono uppercase">FFC Plant 2 Jobs</span>
+            <span className="text-xl font-bold font-mono text-slate-900">{metrics?.plant2_metric?.total_jobs || 0}</span>
           </div>
           <div>
-            <span className="text-slate-400 block text-[10px] font-mono uppercase">External Client Jobs</span>
-            <span className="text-xl font-bold font-mono text-white">{metrics?.external_metric?.total_jobs || 0}</span>
+            <span className="text-slate-500 block text-[10px] font-mono uppercase">External Client Jobs</span>
+            <span className="text-xl font-bold font-mono text-slate-900">{metrics?.external_metric?.total_jobs || 0}</span>
           </div>
           <div>
-            <span className="text-slate-400 block text-[10px] font-mono uppercase">Total Reclamations</span>
-            <span className="text-xl font-bold font-mono text-emerald-400">{metrics?.total_jobs || 0}</span>
+            <span className="text-slate-500 block text-[10px] font-mono uppercase">Total Reclamations</span>
+            <span className="text-xl font-bold font-mono text-emerald-700">{metrics?.total_jobs || 0}</span>
           </div>
           <div>
-            <span className="text-slate-400 block text-[10px] font-mono uppercase">Total Valve Units</span>
-            <span className="text-xl font-bold font-mono text-white">{metrics?.total_valve_quantity || 0}</span>
+            <span className="text-slate-500 block text-[10px] font-mono uppercase">Total Valve Units</span>
+            <span className="text-xl font-bold font-mono text-slate-900">{metrics?.total_valve_quantity || 0}</span>
           </div>
         </div>
       </div>

@@ -44,7 +44,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "camera=(self), microphone=()"
+        response.headers["Permissions-Policy"] = "camera=(self), microphone=(self)"
 
         # HSTS (Strict-Transport-Security)
         if request.url.scheme == "https" or settings.APP_ENV == "production":

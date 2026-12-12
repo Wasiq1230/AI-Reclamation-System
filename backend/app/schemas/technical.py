@@ -10,6 +10,11 @@ class InspectionBase(BaseModel):
     initial_condition: Optional[str] = None
     findings: Optional[str] = None
     recommended_work: Optional[str] = None
+    wall_thickness_measured_mm: Optional[float] = None
+    seat_pitting_depth_mm: Optional[float] = None
+    stem_runout_mm: Optional[float] = None
+    leakage_severity: Optional[str] = None
+    ai_severity_score: Optional[float] = None
     inspection_date: date = date.today()
     inspector_id: Optional[int] = None
     inspector_name: Optional[str] = None
@@ -77,6 +82,11 @@ class PressureTestBase(BaseModel):
     actual_result: str = "PENDING"  # PASS, FAIL, PENDING, NOT_PERFORMED
     test_date: date = date.today()
     test_duration_minutes: Optional[int] = None
+    required_standard_pressure: Optional[float] = None
+    required_min_duration_minutes: Optional[int] = None
+    measured_pressure_drop_psi: Optional[float] = 0.0
+    compliance_status: Optional[str] = None
+    compliance_notes: Optional[str] = None
     inspector_id: Optional[int] = None
     inspector_name: Optional[str] = None
     witness_name: Optional[str] = None
@@ -103,6 +113,9 @@ class ValvePhotoBase(BaseModel):
     department_id: Optional[int] = None
     department_name: Optional[str] = None
     image_data_url: Optional[str] = None
+    ai_analysis_json: Optional[str] = None
+    ai_severity_score: Optional[float] = None
+    ai_detected_defects: Optional[str] = None
     taken_at: Optional[datetime] = None
 
 class ValvePhotoCreate(ValvePhotoBase):

@@ -24,7 +24,7 @@ export default function OrganizationsPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Plants & Operational Structure"
@@ -38,7 +38,7 @@ export default function OrganizationsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {plants.map((p) => (
-          <div key={p.id} className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+          <div key={p.id} className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
             <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded bg-slate-900 text-white font-mono font-bold flex items-center justify-center text-xs">

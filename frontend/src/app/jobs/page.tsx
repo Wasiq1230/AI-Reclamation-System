@@ -23,7 +23,9 @@ import {
   AlertCircle,
   X,
   ExternalLink,
-  RefreshCw
+  RefreshCw,
+  Cpu,
+  ShieldAlert
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -42,6 +44,9 @@ export default function MasterRegisterPage() {
   const [source, setSource] = useState("");
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
+  const [sortBy, setSortBy] = useState<"ai_priority" | "newest" | "deadline">("ai_priority");
+  const [condemnOnly, setCondemnOnly] = useState(false);
+  const [reRanking, setReRanking] = useState(false);
 
   // Export State & Notification
   const [exportingCsv, setExportingCsv] = useState(false);
@@ -109,6 +114,8 @@ export default function MasterRegisterPage() {
         source: source || undefined,
         status: status || undefined,
         priority: priority || undefined,
+        sort_by: sortBy,
+        condemn_only: condemnOnly || undefined,
       });
       setJobs(data.items || []);
       setTotal(data.total || 0);
@@ -122,7 +129,21 @@ export default function MasterRegisterPage() {
 
   useEffect(() => {
     fetchJobs();
-  }, [page, source, status, priority]);
+  }, [page, source, status, priority, sortBy, condemnOnly]);
+
+  const handleRerankQueue = async () => {
+    setReRanking(true);
+    try {
+      const res = await api.reprioritizeAllJobs(false, false);
+      setActionMessage(res.message || "AI Priority Queue re-ranked successfully.");
+      setTimeout(() => setActionMessage(null), 4000);
+      fetchJobs();
+    } catch (err: any) {
+      setActionMessage("Re-rank error: " + (err.message || "Unknown error"));
+    } finally {
+      setReRanking(false);
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,7 +175,7 @@ export default function MasterRegisterPage() {
   };
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="ffc-page">
       {/* Top Header */}
       <PageHeader
         title="Master Reclamation Register"
@@ -253,7 +274,7 @@ export default function MasterRegisterPage() {
 
       {/* Filter Toolbar */}
       {/* Filter Toolbar */}
-      <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-xs space-y-3">
+      <div className="p-4 bg-white border border-slate-200/80 rounded-xl shadow-xs space-y-3">
         <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 sm:top-2.5" />
@@ -329,13 +350,53 @@ export default function MasterRegisterPage() {
             <option value="LOW">Low</option>
           </select>
 
-          {(source || status || priority || search) && (
+          <select
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as any);
+              setPage(1);
+            }}
+            className="px-3 py-2 sm:py-1 min-h-[40px] sm:min-h-0 bg-emerald-50 border border-emerald-300 rounded-lg text-sm sm:text-xs text-emerald-950 font-semibold focus:outline-none"
+          >
+            <option value="ai_priority">Sort: AI Priority Queue</option>
+            <option value="deadline">Sort: Turnaround Deadline</option>
+            <option value="newest">Sort: Newest Registered</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              setCondemnOnly(!condemnOnly);
+              setPage(1);
+            }}
+            className={`inline-flex items-center gap-1 px-3 py-2 sm:py-1 min-h-[40px] sm:min-h-0 rounded-lg text-xs font-semibold border transition ${
+              condemnOnly
+                ? "bg-amber-500 text-white border-amber-600"
+                : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50"
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5" />
+            <span>Condemn Flagged</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRerankQueue}
+            disabled={reRanking}
+            className="inline-flex items-center gap-1 px-3 py-2 sm:py-1 min-h-[40px] sm:min-h-0 rounded-lg text-xs font-semibold bg-slate-900 text-emerald-400 hover:bg-slate-800 transition disabled:opacity-50"
+          >
+            <Cpu className={`w-3.5 h-3.5 ${reRanking ? "animate-spin" : ""}`} />
+            <span>{reRanking ? "Evaluating..." : "Re-Rank AI"}</span>
+          </button>
+
+          {(source || status || priority || search || condemnOnly) && (
             <button
               onClick={() => {
                 setSource("");
                 setStatus("");
                 setPriority("");
                 setSearch("");
+                setCondemnOnly(false);
                 setPage(1);
               }}
               className="text-xs text-rose-600 hover:underline font-semibold ml-auto py-1 px-2"
@@ -347,7 +408,7 @@ export default function MasterRegisterPage() {
       </div>
 
       {/* Main Data Container: Cards on Mobile (<md), 10-Column Spreadsheet on Desktop (>=md) */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-slate-200/80 rounded-xl shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-14 text-center text-slate-400">
             <RefreshCw className="w-6 h-6 animate-spin mx-auto text-emerald-600 mb-2" />
@@ -377,6 +438,16 @@ export default function MasterRegisterPage() {
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
+                      <div className="flex items-center gap-1">
+                        {sortBy === "ai_priority" && j.queue_rank && (
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white">
+                            #{j.queue_rank}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                          AI {Math.round(j.ai_priority_score ?? 35)}/100
+                        </span>
+                      </div>
                       {getStatusBadge(j.status)}
                       {j.priority === "EMERGENCY" && (
                         <span className="text-[9px] px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-black border border-rose-300">
@@ -386,6 +457,11 @@ export default function MasterRegisterPage() {
                       {j.priority === "URGENT" && (
                         <span className="text-[9px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold border border-amber-300">
                           URGENT
+                        </span>
+                      )}
+                      {j.ai_condemn_recommended && (
+                        <span className="text-[9px] px-2 py-0.5 rounded bg-amber-500 text-white font-bold">
+                          CONDEMN FLAG
                         </span>
                       )}
                     </div>
@@ -482,9 +558,25 @@ export default function MasterRegisterPage() {
                   {jobs.map((j) => (
                     <tr key={j.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 px-4">
-                        <div className="font-mono font-bold text-emerald-700 text-xs">
-                          <Link href={`/jobs/${j.id}`} className="hover:underline flex items-center gap-1.5">
+                        <div className="font-mono font-bold text-emerald-700 text-xs space-y-1">
+                          <Link href={`/jobs/${j.id}`} className="hover:underline flex items-center gap-1.5 flex-wrap">
+                            {sortBy === "ai_priority" && j.queue_rank && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-900 text-white font-bold">
+                                #{j.queue_rank}
+                              </span>
+                            )}
                             <span>{j.tracking_id}</span>
+                            <span
+                              className={`text-[9px] px-1.5 py-0.2 rounded font-bold border ${
+                                (j.ai_priority_score ?? 0) >= 82
+                                  ? "bg-rose-50 text-rose-700 border-rose-300"
+                                  : (j.ai_priority_score ?? 0) >= 65
+                                  ? "bg-amber-50 text-amber-800 border-amber-300"
+                                  : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              }`}
+                            >
+                              AI {Math.round(j.ai_priority_score ?? 35)}
+                            </span>
                             {j.priority === "EMERGENCY" && (
                               <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 font-black border border-rose-300 tracking-wider">
                                 EMERGENCY
@@ -495,7 +587,18 @@ export default function MasterRegisterPage() {
                                 URGENT
                               </span>
                             )}
+                            {j.ai_condemn_recommended && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500 text-white font-bold">
+                                CONDEMN
+                              </span>
+                            )}
                           </Link>
+                          {(j.seat_pitting_depth_mm != null || j.wall_thickness_loss_pct != null) && (
+                            <div className="text-[10px] font-normal text-slate-500 flex flex-wrap gap-1.5">
+                              {j.wall_thickness_loss_pct != null && <span>WT Loss: {j.wall_thickness_loss_pct}%</span>}
+                              {j.seat_pitting_depth_mm != null && <span>Pit: {j.seat_pitting_depth_mm}mm</span>}
+                            </div>
+                          )}
                         </div>
                       </td>
 

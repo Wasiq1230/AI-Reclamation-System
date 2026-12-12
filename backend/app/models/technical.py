@@ -14,6 +14,11 @@ class InspectionRecord(Base):
     initial_condition = Column(String(100), nullable=True)  # Worn, Corroded, Leaking, Seized, Damaged
     findings = Column(Text, nullable=True)
     recommended_work = Column(Text, nullable=True)
+    wall_thickness_measured_mm = Column(Float, nullable=True)
+    seat_pitting_depth_mm = Column(Float, nullable=True)
+    stem_runout_mm = Column(Float, nullable=True)
+    leakage_severity = Column(String(30), nullable=True)
+    ai_severity_score = Column(Float, nullable=True)
     inspection_date = Column(Date, default=date.today, nullable=False)
     inspector_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     inspector_name = Column(String(100), nullable=True)
@@ -68,6 +73,11 @@ class PressureTest(Base):
     actual_result = Column(String(30), default="PENDING", nullable=False)  # PASS, FAIL, PENDING, NOT_PERFORMED
     test_date = Column(Date, default=date.today, nullable=False)
     test_duration_minutes = Column(Integer, nullable=True)
+    required_standard_pressure = Column(Float, nullable=True)
+    required_min_duration_minutes = Column(Integer, nullable=True)
+    measured_pressure_drop_psi = Column(Float, default=0.0, nullable=True)
+    compliance_status = Column(String(40), nullable=True)  # COMPLIANT_PASS, NON_COMPLIANT_FAIL, PENDING
+    compliance_notes = Column(Text, nullable=True)
     inspector_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     inspector_name = Column(String(100), nullable=True)
     witness_name = Column(String(100), nullable=True)
@@ -94,6 +104,9 @@ class ValvePhoto(Base):
     file_size = Column(BigInteger, nullable=False)
     content_type = Column(String(100), nullable=False)
     image_data_url = Column(Text, nullable=True)  # Base64 data URL for offline instant preview & permanent storage
+    ai_analysis_json = Column(Text, nullable=True)
+    ai_severity_score = Column(Float, nullable=True)
+    ai_detected_defects = Column(Text, nullable=True)
     taken_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     uploaded_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

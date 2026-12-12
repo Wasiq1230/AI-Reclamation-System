@@ -109,7 +109,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 selection:bg-slate-900 selection:text-white">
+    <div className="min-h-screen bg-white flex flex-col items-center justify-center p-4 selection:bg-slate-900 selection:text-white">
       <div className="w-full max-w-md">
         {/* Plant / Enterprise Brand Header */}
         <div className="text-center mb-6">
@@ -130,7 +130,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         {/* Card */}
-        <div className="bg-white border border-slate-200 rounded-lg p-7 shadow-xs space-y-5">
+        <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7 shadow-2xs space-y-5">
           <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
               <KeyRound className="w-4 h-4 text-emerald-600" />
@@ -371,12 +371,6 @@ export default function ForgotPasswordPage() {
             © Muhammad Wasiq Hussain
           </p>
         </div>
-      </div>
-
-      {/* Clean Minimalist Corner Copyright */}
-      <div className="fixed bottom-2.5 right-3.5 z-20 pointer-events-none select-none text-[10.5px] text-slate-400/80 font-medium tracking-wide flex items-center gap-1">
-        <span>©</span>
-        <span>Muhammad Wasiq Hussain</span>
       </div>
     </div>
   );

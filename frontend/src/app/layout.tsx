@@ -25,7 +25,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
-      <body className="min-h-[100dvh] h-[100dvh] overflow-x-hidden bg-slate-100 text-slate-900 font-sans antialiased" suppressHydrationWarning>
+      <body className="min-h-[100dvh] h-[100dvh] overflow-x-hidden bg-white text-slate-900 font-sans antialiased" suppressHydrationWarning>
         <Suspense fallback={null}>
           <AppLayoutShell>{children}</AppLayoutShell>
         </Suspense>

@@ -79,7 +79,7 @@ export default function CertificatesListPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Valve Reclamation Test Certificates"
@@ -119,7 +119,7 @@ export default function CertificatesListPage() {
       )}
 
       {/* Filter Strip */}
-      <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
         <form onSubmit={handleSearchSubmit} className="relative w-full md:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -150,7 +150,7 @@ export default function CertificatesListPage() {
       </div>
 
       {/* Table Card */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
         {loading ? (
           <div className="py-14 text-center text-slate-400 font-mono text-xs">
             <RefreshCw className="w-6 h-6 animate-spin mx-auto text-emerald-600 mb-2" />

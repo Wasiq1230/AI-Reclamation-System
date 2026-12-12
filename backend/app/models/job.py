@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Date, ForeignKey, Text
+from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, Date, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from backend.app.database import Base
 
@@ -46,6 +46,28 @@ class ReclamationJob(Base):
     valve_material = Column(String(100), nullable=True)
     process_service_details = Column(String(255), nullable=True)
     additional_technical_desc = Column(Text, nullable=True)
+
+    # Industrial Measurements & Operating Envelope
+    wall_thickness_nominal_mm = Column(Float, nullable=True)
+    wall_thickness_measured_mm = Column(Float, nullable=True)
+    wall_thickness_loss_pct = Column(Float, nullable=True)
+    seat_pitting_depth_mm = Column(Float, nullable=True)
+    stem_runout_mm = Column(Float, nullable=True)
+    leakage_severity = Column(String(30), default="NONE", nullable=True)  # NONE, WEEPING, PASSING, JETTING, BLOW_BY
+    operating_temp_c = Column(Float, nullable=True)
+    operating_pressure_psi = Column(Float, nullable=True)
+
+    # AI Priority, Triage & Financial ROI Telemetry
+    ai_priority_score = Column(Float, default=35.0, nullable=False, index=True)
+    ai_priority_reasoning = Column(Text, nullable=True)
+    ai_recommended_operations = Column(Text, nullable=True)  # JSON list
+    ai_estimated_hours = Column(Float, nullable=True)
+    ai_condemn_recommended = Column(Boolean, default=False, nullable=False)
+    ai_condemn_reason = Column(Text, nullable=True)
+    ai_estimated_repair_cost = Column(Float, nullable=True)
+    ai_new_valve_cost = Column(Float, nullable=True)
+    auto_priority_enabled = Column(Boolean, default=True, nullable=False)
+    ai_last_evaluated_at = Column(DateTime, nullable=True)
     
     # Remarks and Exceptions
     general_remarks = Column(Text, nullable=True)
@@ -79,6 +101,7 @@ class ReclamationJob(Base):
     documents = relationship("DocumentAttachment", back_populates="job", cascade="all, delete-orphan")
     photos = relationship("ValvePhoto", back_populates="job", cascade="all, delete-orphan", order_by="desc(ValvePhoto.created_at)")
     financial_record = relationship("FinancialRecord", back_populates="job", uselist=False, cascade="all, delete-orphan")
+    alerts = relationship("AlertNotification", back_populates="job", cascade="all, delete-orphan", order_by="desc(AlertNotification.created_at)")
 
 class StatusHistory(Base):
     __tablename__ = "status_history"

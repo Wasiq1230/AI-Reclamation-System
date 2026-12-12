@@ -90,7 +90,7 @@ export default function ExternalCustomersPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="External Clients & Commercial Partners"
@@ -113,7 +113,7 @@ export default function ExternalCustomersPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {customers.map((c) => (
-          <div key={c.id} className="p-4 bg-white border border-slate-200 rounded-lg shadow-2xs space-y-3 flex flex-col justify-between">
+          <div key={c.id} className="p-4 sm:p-5 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-3 flex flex-col justify-between">
             <div>
               <div className="flex items-start justify-between">
                 <div>

@@ -43,14 +43,17 @@ export default function AppLayoutShell({ children }: { children: React.ReactNode
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const isLoginPage = pathname === "/login";
+  const isAuthPage =
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password";
 
-  if (isLoginPage) {
-    return <main className="min-h-[100dvh] bg-slate-900">{children}</main>;
+  if (isAuthPage) {
+    return <main className="min-h-[100dvh] bg-white">{children}</main>;
   }
 
   return (
-    <div suppressHydrationWarning className="flex h-[100dvh] w-full overflow-hidden bg-slate-100/80 text-slate-900 font-sans">
+    <div suppressHydrationWarning className="flex h-[100dvh] w-full overflow-hidden bg-white text-slate-900 font-sans">
       {/* Capacitor Android Back Button State Machine */}
       <MobileBackHandler />
 
@@ -77,25 +80,18 @@ export default function AppLayoutShell({ children }: { children: React.ReactNode
           isSidebarOpen={!isCollapsed}
         />
 
-        {/* Content Area with smooth scrolling & mobile safe padding */}
-        <main className="flex-1 overflow-y-auto no-scrollbar focus:outline-none pb-20 md:pb-0">
-          {children}
+        {/* Content Area with smooth scrolling & safe bottom clearance across mobile & desktop */}
+        <main className="flex-1 flex flex-col overflow-y-auto no-scrollbar focus:outline-none pb-20 lg:pb-6">
+          <div className="flex-1">{children}</div>
+
+          <footer className="no-print mt-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 max-w-7xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 border-t border-slate-200/60 select-none">
+            <span>FFC Fabrication Shop · Goth Machhi</span>
+            <span>© Muhammad Wasiq Hussain</span>
+          </footer>
         </main>
 
-        {/* Mobile Careem/Netflix Style Bottom Navigation Bar */}
+        {/* Mobile Bottom Navigation Bar (<lg) */}
         <BottomNav />
-      </div>
-
-      {/* Discreet Minimalist Corner Copyright - Desktop */}
-      <div className="hidden md:flex fixed bottom-2.5 right-3.5 z-30 pointer-events-none select-none items-center gap-1 text-[10px] text-slate-400/80 font-medium tracking-wide bg-white/70 backdrop-blur-xs px-2 py-0.5 rounded-md border border-slate-200/50 shadow-2xs">
-        <span>©</span>
-        <span>Muhammad Wasiq Hussain</span>
-      </div>
-
-      {/* Discreet Minimalist Corner Copyright - Mobile (Above bottom nav bar) */}
-      <div className="md:hidden fixed bottom-[4.25rem] right-2.5 z-30 pointer-events-none select-none items-center gap-1 text-[9px] text-slate-400/75 font-medium tracking-tight bg-white/80 backdrop-blur-xs px-1.5 py-0.5 rounded border border-slate-200/40 shadow-2xs">
-        <span>©</span>
-        <span>Muhammad Wasiq Hussain</span>
       </div>
 
       {/* Global Command Palette */}

@@ -34,11 +34,7 @@ def build_dept_metric(dept: Department, db: Session, date_from: Optional[date] =
         base_query = base_query.filter(ReclamationJob.date_received <= date_to)
 
     total_jobs = base_query.count()
-    valve_qty = db.query(func.coalesce(func.sum(ReclamationJob.valve_quantity), 0)).filter(
-        ReclamationJob.department_id == dept.id,
-        ReclamationJob.plant_id == dept.plant_id,
-        ReclamationJob.is_archived == False
-    ).scalar()
+    valve_qty = base_query.with_entities(func.coalesce(func.sum(ReclamationJob.valve_quantity), 0)).scalar()
 
     completed = base_query.filter(ReclamationJob.status.in_(["COMPLETED", "CERTIFICATE_ISSUED", "READY_FOR_DELIVERY", "DELIVERED"])).count()
     in_progress = base_query.filter(ReclamationJob.status.in_(["RECLAMATION_IN_PROGRESS", "INSPECTION_IN_PROGRESS", "TESTING_QUALITY_INSPECTION"])).count()
@@ -83,10 +79,7 @@ def build_plant_metric(plant: Plant, db: Session, date_from: Optional[date] = No
         base_query = base_query.filter(ReclamationJob.date_received <= date_to)
 
     total_jobs = base_query.count()
-    valve_qty = db.query(func.coalesce(func.sum(ReclamationJob.valve_quantity), 0)).filter(
-        ReclamationJob.plant_id == plant.id,
-        ReclamationJob.is_archived == False
-    ).scalar()
+    valve_qty = base_query.with_entities(func.coalesce(func.sum(ReclamationJob.valve_quantity), 0)).scalar()
 
     completed = base_query.filter(ReclamationJob.status.in_(["COMPLETED", "CERTIFICATE_ISSUED", "READY_FOR_DELIVERY", "DELIVERED"])).count()
     in_progress = base_query.filter(ReclamationJob.status.in_(["RECLAMATION_IN_PROGRESS", "INSPECTION_IN_PROGRESS", "TESTING_QUALITY_INSPECTION"])).count()
@@ -134,9 +127,7 @@ def get_dashboard_metrics(
         jobs_q = jobs_q.filter(ReclamationJob.date_received <= date_to)
 
     total_jobs = jobs_q.count()
-    total_valves = db.query(func.coalesce(func.sum(ReclamationJob.valve_quantity), 0)).filter(
-        ReclamationJob.is_archived == False
-    ).scalar() or 0
+    total_valves = jobs_q.with_entities(func.coalesce(func.sum(ReclamationJob.valve_quantity), 0)).scalar() or 0
 
     # Status breakdown
     status_counts = dict(

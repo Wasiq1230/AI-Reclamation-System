@@ -19,6 +19,7 @@ import {
   Trash2,
   Video,
   Layers,
+  Image as ImageIcon,
   Search
 } from "lucide-react";
 import { api, getStoredUser } from "@/lib/api";
@@ -70,7 +71,7 @@ export default function ValvePhotosGalleryPage() {
     videoRef.current = el;
     if (el && streamRef.current) {
       el.srcObject = streamRef.current;
-      el.play().catch((err) => console.log("Video playback error:", err));
+      el.play().catch(() => {});
     }
   }, []);
 
@@ -308,7 +309,7 @@ export default function ValvePhotosGalleryPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Valve Photos & Visual Evidence"
@@ -346,9 +347,9 @@ export default function ValvePhotosGalleryPage() {
       )}
 
       {/* Filters Strip */}
-      <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-3">
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Stage Filter Chips */}
-        <div className="flex items-center gap-1 w-full md:w-auto text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto text-xs">
           {[
             { key: "ALL", label: `All (${photos.length})` },
             { key: "BEFORE", label: "Before Dismantling" },
@@ -433,7 +434,7 @@ export default function ValvePhotosGalleryPage() {
             return (
               <div
                 key={photo.id}
-                className="bg-white rounded-lg border border-slate-200 overflow-hidden shadow-2xs hover:border-slate-300 transition-colors flex flex-col group"
+                className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs hover:border-slate-300 transition-colors flex flex-col group"
               >
                 {/* Photo Image Card */}
                 <div
@@ -445,7 +446,10 @@ export default function ValvePhotosGalleryPage() {
                     alt={photo.title || photo.caption || "Valve Photo"}
                     className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
                     onError={(e) => {
-                      (e.target as any).src = "https://placehold.co/600x400/0f172a/38bdf8?text=Valve+Photo";
+                      const img = e.currentTarget;
+                      img.onerror = null;
+                      img.src =
+                        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400'%3E%3Crect width='600' height='400' fill='%230f172a'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-family='monospace' font-size='16'%3EPhoto Unavailable%3C/text%3E%3C/svg%3E";
                     }}
                   />
 
@@ -578,6 +582,12 @@ export default function ValvePhotosGalleryPage() {
                 src={activeModalPhoto.image_data_url || api.getPhotoUrl(activeModalPhoto.id)}
                 alt="Full resolution valve"
                 className="max-h-full max-w-full object-contain rounded"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  img.onerror = null;
+                  img.src =
+                    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400'%3E%3Crect width='600' height='400' fill='%230f172a'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-family='monospace' font-size='16'%3EPhoto Unavailable%3C/text%3E%3C/svg%3E";
+                }}
               />
             </div>
 
@@ -729,7 +739,7 @@ export default function ValvePhotosGalleryPage() {
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute top-2 left-2 bg-black/70 px-2 py-0.5 rounded text-[10px] text-emerald-400 font-mono font-bold flex items-center gap-1.5 z-10">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                     LIVE CAMERA
                   </div>
                   <div className="absolute bottom-3 inset-x-0 flex items-center justify-center gap-2 z-10">
@@ -793,8 +803,8 @@ export default function ValvePhotosGalleryPage() {
                         onClick={() => uploadFileInputRef.current?.click()}
                         className="flex-1 py-1.5 px-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded text-xs font-semibold shadow-2xs cursor-pointer text-center flex items-center justify-center gap-1.5 active:scale-98"
                       >
-                        <UploadCloud className="w-3.5 h-3.5 text-slate-500" />
-                        <span>🖼️ Open Gallery</span>
+                        <ImageIcon className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Choose from Gallery</span>
                       </button>
                       <button
                         type="button"

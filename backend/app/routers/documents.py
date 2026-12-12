@@ -1,4 +1,5 @@
 import os
+import time
 import shutil
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
@@ -31,12 +32,13 @@ async def upload_document(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    ext = os.path.splitext(file.filename)[1].lower()
+    raw_filename = os.path.basename(file.filename or "document.bin")
+    ext = os.path.splitext(raw_filename)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"File extension {ext} not permitted")
 
     # Secure storage filename
-    safe_filename = f"{job.tracking_id}_{int(os.times().elapsed*1000)}_{file.filename}"
+    safe_filename = f"{job.tracking_id}_{int(time.time() * 1000)}_{raw_filename}"
     file_dest = os.path.join(settings.DOCUMENTS_DIR, safe_filename)
 
     file_size = 0
@@ -44,13 +46,14 @@ async def upload_document(
         content = await file.read()
         file_size = len(content)
         if file_size > MAX_FILE_SIZE:
-            os.remove(file_dest)
+            if os.path.exists(file_dest):
+                os.remove(file_dest)
             raise HTTPException(status_code=400, detail="File exceeds maximum permitted size (25MB)")
         buffer.write(content)
 
     doc = DocumentAttachment(
         job_id=job_id,
-        file_name=file.filename,
+        file_name=raw_filename,
         file_path=file_dest,
         file_size=file_size,
         content_type=file.content_type or "application/octet-stream",

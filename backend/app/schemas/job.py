@@ -32,8 +32,22 @@ class JobBase(BaseModel):
     additional_technical_desc: Optional[str] = None
     general_remarks: Optional[str] = None
 
+    # Industrial Measurements & Operating Envelope
+    wall_thickness_nominal_mm: Optional[float] = None
+    wall_thickness_measured_mm: Optional[float] = None
+    wall_thickness_loss_pct: Optional[float] = None
+    seat_pitting_depth_mm: Optional[float] = None
+    stem_runout_mm: Optional[float] = None
+    leakage_severity: Optional[str] = "NONE"
+    operating_temp_c: Optional[float] = None
+    operating_pressure_psi: Optional[float] = None
+    auto_priority_enabled: bool = True
+
 class JobCreate(JobBase):
-    pass
+    auto_assign_technician: bool = False
+    auto_create_parts: bool = False
+    reported_problem: Optional[str] = None
+    observed_damage: Optional[str] = None
 
 class JobUpdate(BaseModel):
     source: Optional[str] = None
@@ -60,6 +74,15 @@ class JobUpdate(BaseModel):
     process_service_details: Optional[str] = None
     additional_technical_desc: Optional[str] = None
     general_remarks: Optional[str] = None
+    wall_thickness_nominal_mm: Optional[float] = None
+    wall_thickness_measured_mm: Optional[float] = None
+    wall_thickness_loss_pct: Optional[float] = None
+    seat_pitting_depth_mm: Optional[float] = None
+    stem_runout_mm: Optional[float] = None
+    leakage_severity: Optional[str] = None
+    operating_temp_c: Optional[float] = None
+    operating_pressure_psi: Optional[float] = None
+    auto_priority_enabled: Optional[bool] = None
     hold_reason: Optional[str] = None
     delivery_date: Optional[datetime] = None
     delivery_recipient: Optional[str] = None
@@ -98,6 +121,18 @@ class JobOut(JobBase):
     technician_name: Optional[str] = None
     certificate_status: Optional[str] = None
     certificate_id: Optional[int] = None
+
+    # AI Priority & Engineering Telemetry
+    ai_priority_score: float = 35.0
+    ai_priority_reasoning: Optional[str] = None
+    ai_recommended_operations: Optional[str] = None
+    ai_estimated_hours: Optional[float] = None
+    ai_condemn_recommended: bool = False
+    ai_condemn_reason: Optional[str] = None
+    ai_estimated_repair_cost: Optional[float] = None
+    ai_new_valve_cost: Optional[float] = None
+    ai_last_evaluated_at: Optional[datetime] = None
+    queue_rank: Optional[int] = None
 
     class Config:
         from_attributes = True

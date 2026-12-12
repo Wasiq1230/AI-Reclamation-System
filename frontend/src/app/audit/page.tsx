@@ -30,7 +30,7 @@ export default function AuditLogsPage() {
   const isAdmin = currentUser?.role === "admin";
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Audit Trail & System Logs"
@@ -43,7 +43,7 @@ export default function AuditLogsPage() {
       />
 
       {!isAdmin ? (
-        <div className="p-8 max-w-md mx-auto text-center space-y-3 bg-white border border-slate-200 rounded-lg shadow-2xs">
+        <div className="p-8 max-w-md mx-auto text-center space-y-3 bg-white border border-slate-200 rounded-xl shadow-2xs">
           <ShieldAlert className="w-8 h-8 mx-auto text-amber-500" />
           <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Administrator Clearance Required</h2>
           <p className="text-xs text-slate-500 leading-relaxed">
@@ -51,7 +51,7 @@ export default function AuditLogsPage() {
           </p>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>

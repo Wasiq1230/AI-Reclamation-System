@@ -24,9 +24,30 @@ from backend.app.services.auth import get_current_user, require_roles
 from backend.app.services.id_generator import generate_next_sequence_id
 from backend.app.services.audit_service import record_audit_log
 from backend.app.services.certificate_pdf import generate_ffc_certificate_pdf
-from backend.app.services.ocr_service import extract_text_from_image_async, parse_certificate_text
+from backend.app.services.ocr_service import (
+    extract_text_from_image_async,
+    extract_gemini_vision_ocr_async,
+    parse_certificate_text,
+)
+from backend.app.services.ai_engine import apply_ai_to_job
 
 router = APIRouter(prefix="/certificates", tags=["Certificates & Digitization"])
+ALLOWED_SCAN_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
+
+
+def _validate_scan_image(file: UploadFile, content: bytes) -> str:
+    raw_name = os.path.basename(file.filename or "scan.jpg")
+    ext = os.path.splitext(raw_name)[1].lower()
+    if ext not in ALLOWED_SCAN_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported scan image format '{ext}'. Allowed: {', '.join(sorted(ALLOWED_SCAN_EXTENSIONS))}",
+        )
+    if not content:
+        raise HTTPException(status_code=400, detail="Empty certificate image file")
+    if len(content) > settings.MAX_UPLOAD_SIZE_BYTES:
+        raise HTTPException(status_code=400, detail="Scan image exceeds maximum permitted upload size (15MB)")
+    return raw_name
 
 @router.get("", response_model=dict)
 def list_certificates(
@@ -64,7 +85,7 @@ def list_certificates(
     certs = query.order_by(Certificate.id.desc()).offset((page - 1) * limit).limit(limit).all()
 
     return {
-        "items": certs,
+        "items": [CertificateOut.model_validate(c) for c in certs],
         "total": total_count,
         "page": page,
         "limit": limit,
@@ -239,6 +260,7 @@ def approve_certificate(
 @router.post("/{cert_id}/issue", response_model=CertificateOut)
 def issue_certificate(
     cert_id: int,
+    force_override: bool = Query(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["admin", "inspector"]))
 ):
@@ -247,6 +269,19 @@ def issue_certificate(
         raise HTTPException(status_code=404, detail="Certificate not found")
     if cert.status not in ["APPROVED", "AWAITING_REVIEW", "DRAFT"]:
         raise HTTPException(status_code=400, detail=f"Cannot issue certificate with status: {cert.status}")
+
+    # QA Safety Gate: Block certificate issuance if any linked hydro/pneumatic test FAILED compliance
+    if cert.job and cert.job.tests and not force_override:
+        failed_tests = [
+            t for t in cert.job.tests
+            if (t.actual_result or "").upper() == "FAIL" or (t.compliance_status or "").upper() == "NON_COMPLIANT_FAIL"
+        ]
+        if failed_tests:
+            cats = ", ".join(f"{t.test_category} ({t.test_pressure} {t.pressure_unit})" for t in failed_tests)
+            raise HTTPException(
+                status_code=400,
+                detail=f"QA Safety Lock: Cannot issue QF-003 certificate while pressure test(s) FAILED ASME/API validation: {cats}. Re-test to PASS first."
+            )
 
     cert.status = "ISSUED"
     cert.issued_by_id = current_user.id
@@ -451,6 +486,11 @@ def revise_certificate(
     # Mark parent as SUPERSEDED
     parent.status = "SUPERSEDED"
 
+    existing_revs = db.query(Certificate.revision_number).filter(
+        Certificate.certificate_number == parent.certificate_number
+    ).all()
+    next_rev_num = max([r[0] for r in existing_revs] + [parent.revision_number or 0]) + 1
+
     # Create new revision with incremented revision number
     new_rev = Certificate(
         certificate_number=parent.certificate_number,
@@ -464,6 +504,9 @@ def revise_certificate(
         body_seat_machined=parent.body_seat_machined,
         body_seat_lapped=parent.body_seat_lapped,
         gate_disc_plug_warehouse_code=parent.gate_disc_plug_warehouse_code,
+        gate_disc_plug_stellited=bool(parent.gate_disc_plug_stellited),
+        gate_disc_plug_machined=bool(parent.gate_disc_plug_machined),
+        gate_disc_plug_lapped=bool(parent.gate_disc_plug_lapped),
         back_seat_bushing_stellited=parent.back_seat_bushing_stellited,
         back_seat_bushing_machined=parent.back_seat_bushing_machined,
         back_seat_bushing_lapped=parent.back_seat_bushing_lapped,
@@ -474,9 +517,11 @@ def revise_certificate(
         stem_machined=parent.stem_machined,
         stem_polish=parent.stem_polish,
         gland_packing_warehouse_code=parent.gland_packing_warehouse_code,
+        gland_packing_specification=parent.gland_packing_specification,
         gland_packing_comp_rpr=parent.gland_packing_comp_rpr,
         gland_packing_partl_rpr=parent.gland_packing_partl_rpr,
         bonnet_gasket_warehouse_code=parent.bonnet_gasket_warehouse_code,
+        bonnet_gasket_specification=parent.bonnet_gasket_specification,
         bonnet_gasket_new=parent.bonnet_gasket_new,
         bonnet_gasket_old=parent.bonnet_gasket_old,
         bonnet_gasket_shop_fab=parent.bonnet_gasket_shop_fab,
@@ -503,7 +548,7 @@ def revise_certificate(
         witness_sign=parent.witness_sign,
         special_note=parent.special_note,
         status="DRAFT",
-        revision_number=parent.revision_number + 1,
+        revision_number=next_rev_num,
         parent_certificate_id=parent.id,
         created_by_id=current_user.id
     )
@@ -528,27 +573,53 @@ def revise_certificate(
 @router.post("/scan-extract")
 async def scan_and_extract_certificate(
     file: UploadFile = File(...),
+    client_ocr_text: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Scan a certificate photo, run native OCR, and extract all technical and organizational fields."""
+    """Scan a certificate, valve nameplate, or gauge photo using Windows OCR, Gemini Vision (if configured),
+    and/or browser Tesseract.js text fallback."""
     content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="Empty certificate image file")
+    raw_filename = _validate_scan_image(file, content)
 
     content_type = file.content_type or "image/jpeg"
     b64_img = base64.b64encode(content).decode("utf-8")
     preview_data_url = f"data:{content_type};base64,{b64_img}"
 
+    gemini_data = await extract_gemini_vision_ocr_async(content, content_type, db=db)
     raw_text = await extract_text_from_image_async(content)
+    vision_error = gemini_data.get("_vision_error") if isinstance(gemini_data, dict) else None
+    if gemini_data and not vision_error and gemini_data.get("raw_text"):
+        raw_text = f"{gemini_data['raw_text']}\n{raw_text}".strip()
+    if client_ocr_text and client_ocr_text.strip() and len(raw_text.strip()) < 40:
+        raw_text = f"{raw_text}\n{client_ocr_text.strip()}".strip()
+
     extracted_data = parse_certificate_text(raw_text, db)
+    if gemini_data and not vision_error:
+        for k in [
+            "notification_no", "valve_description", "valve_tag_no", "valve_serial_no",
+            "size", "pressure_rating", "valve_material", "manufacturer",
+            "wall_thickness_measured_mm", "seat_pitting_depth_mm",
+            "seat_test_us_pressure", "seat_test_ds_pressure", "body_test_pressure",
+        ]:
+            if gemini_data.get(k) not in (None, ""):
+                extracted_data[k] = gemini_data[k]
+        extracted_data["vision_engine"] = gemini_data.get("_vision_model", "Multimodal Vision OCR")
+    elif client_ocr_text and client_ocr_text.strip():
+        extracted_data["vision_engine"] = "Hybrid Server + Browser Tesseract OCR"
+        if vision_error:
+            extracted_data["vision_warning"] = vision_error
+    else:
+        extracted_data["vision_engine"] = "Native Image OCR Engine"
+        if vision_error:
+            extracted_data["vision_warning"] = vision_error
 
     return {
         "success": True,
         "extracted_data": extracted_data,
         "raw_text": raw_text,
         "preview_url": preview_data_url,
-        "file_name": file.filename
+        "file_name": raw_filename
     }
 
 @router.post("/scan-and-register")
@@ -570,19 +641,34 @@ async def scan_and_register_certificate(
     body_test_pressure: Optional[float] = Form(None),
     priority: Optional[str] = Form("NORMAL"),
     operation_categories: Optional[str] = Form(None),
+    client_ocr_text: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_roles(["admin", "fab_shop", "technician", "inspector"]))
 ):
     """Scan a certificate photo, extract details, store the certificate image in backend documents,
     atomically create the ReclamationJob with unique VR tracking ID, and generate the Form QF-003-05-307
     Certificate with unique CERT number."""
     content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="Empty certificate image file")
+    raw_filename = _validate_scan_image(file, content)
 
-    # Run OCR extraction
+    # Run OCR extraction (Multimodal Vision if configured + Windows OCR + optional browser Tesseract text)
+    gemini_data = await extract_gemini_vision_ocr_async(content, file.content_type or "image/jpeg", db=db)
     raw_text = await extract_text_from_image_async(content)
+    vision_error = gemini_data.get("_vision_error") if isinstance(gemini_data, dict) else None
+    if gemini_data and not vision_error and gemini_data.get("raw_text"):
+        raw_text = f"{gemini_data['raw_text']}\n{raw_text}".strip()
+    if client_ocr_text and client_ocr_text.strip() and len(raw_text.strip()) < 40:
+        raw_text = f"{raw_text}\n{client_ocr_text.strip()}".strip()
     parsed = parse_certificate_text(raw_text, db)
+    if gemini_data and not vision_error:
+        for k in [
+            "notification_no", "valve_description", "valve_tag_no", "valve_serial_no",
+            "size", "pressure_rating", "valve_material", "manufacturer",
+            "wall_thickness_measured_mm", "seat_pitting_depth_mm",
+            "seat_test_us_pressure", "seat_test_ds_pressure", "body_test_pressure",
+        ]:
+            if gemini_data.get(k) not in (None, ""):
+                parsed[k] = gemini_data[k]
 
     # Apply overrides from form parameters if provided
     final_notification_no = notification_no or parsed.get("notification_no") or f"SCAN-{int(time.time())}"
@@ -622,25 +708,31 @@ async def scan_and_register_certificate(
         valve_serial_no=final_serial,
         size=final_size,
         pressure_rating=final_rating,
+        valve_material=parsed.get("valve_material") or None,
+        manufacturer=parsed.get("manufacturer") or None,
+        wall_thickness_measured_mm=parsed.get("wall_thickness_measured_mm"),
+        seat_pitting_depth_mm=parsed.get("seat_pitting_depth_mm"),
         valve_quantity=1,
         priority=priority or "NORMAL",
+        auto_priority_enabled=(not priority or priority == "AUTO"),
         operation_categories=operation_categories or parsed.get("operation_categories"),
         status="COMPLETED",
         created_by_id=current_user.id
     )
     db.add(new_job)
     db.flush()
+    apply_ai_to_job(new_job, db=db, respect_manual_priority=bool(priority and priority != "AUTO"), use_llm=False)
 
     # Save uploaded certificate photo into documents
     timestamp_prefix = int(time.time() * 1000)
-    clean_cert_filename = f"{new_job.tracking_id}_CERT_SCAN_{timestamp_prefix}_{file.filename}"
+    clean_cert_filename = f"{new_job.tracking_id}_CERT_SCAN_{timestamp_prefix}_{raw_filename}"
     file_dest = os.path.join(settings.DOCUMENTS_DIR, clean_cert_filename)
     with open(file_dest, "wb") as buffer:
         buffer.write(content)
 
     doc_attachment = DocumentAttachment(
         job_id=new_job.id,
-        file_name=file.filename,
+        file_name=raw_filename,
         file_path=file_dest,
         file_size=len(content),
         content_type=file.content_type or "image/jpeg",

@@ -38,7 +38,7 @@ export default function WorkflowBoardPage() {
   const fetchJobs = async () => {
     setLoading(true);
     try {
-      const data = await api.getJobs({ limit: 120 });
+      const data = await api.getJobs({ limit: 100 });
       setJobs(data.items || []);
     } catch (err) {
       console.error("Failed to load workflow jobs", err);
@@ -58,7 +58,7 @@ export default function WorkflowBoardPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="ffc-page">
       {/* Standard Page Header */}
       <PageHeader
         title="Reclamation Workflow Board"
@@ -88,8 +88,8 @@ export default function WorkflowBoardPage() {
       />
 
       {/* Filter Strip */}
-      <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-1.5">
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-slate-400 font-mono uppercase text-[10px]">Filter Plant:</span>
           {["ALL", "PLANT_1", "PLANT_2", "EXTERNAL"].map((src) => (
             <button
@@ -121,7 +121,7 @@ export default function WorkflowBoardPage() {
                 : "bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100"
             }`}
           >
-            <span>🚨</span>
+            <AlertTriangle className="w-3.5 h-3.5" />
             <span>Emergency / Urgent Only</span>
           </button>
         </div>
@@ -135,10 +135,10 @@ export default function WorkflowBoardPage() {
           return (
             <div
               key={col.key}
-              className="w-72 shrink-0 bg-slate-50 border border-slate-200 rounded-lg flex flex-col max-h-[78vh] shadow-2xs"
+              className="w-72 shrink-0 bg-slate-50 border border-slate-200 rounded-xl flex flex-col max-h-[78vh] shadow-2xs"
             >
               {/* Column Header */}
-              <div className="p-3 border-b border-slate-200 flex items-center justify-between bg-white rounded-t-lg">
+              <div className="p-3 border-b border-slate-200 flex items-center justify-between bg-white rounded-t-xl">
                 <span className="font-bold text-xs text-slate-900 tracking-wide uppercase">
                   {col.label}
                 </span>
@@ -178,7 +178,7 @@ export default function WorkflowBoardPage() {
                           </Link>
 
                           {isEmergency && (
-                            <span className="text-[9px] font-mono font-bold text-white bg-rose-600 px-1.5 py-0.5 rounded uppercase animate-pulse">
+                            <span className="text-[9px] font-mono font-bold text-white bg-rose-600 px-1.5 py-0.5 rounded uppercase">
                               Emergency
                             </span>
                           )}
