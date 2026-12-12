@@ -13,6 +13,7 @@ import {
   Building,
   FilePlus2,
   ScanLine,
+  Aperture,
   TableProperties,
   Factory,
   RefreshCw,
@@ -112,6 +113,13 @@ export default function DashboardPage() {
             >
               <ScanLine className="w-3.5 h-3.5 text-slate-400" />
               <span>Certificate Scanner</span>
+            </Link>
+            <Link
+              href="/valve-scanner"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-[36px] text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition active:scale-95 shadow-2xs shrink-0"
+            >
+              <Aperture className="w-3.5 h-3.5 text-emerald-600" />
+              <span>AI Valve Scanner</span>
             </Link>
             <Link
               href="/jobs/new"

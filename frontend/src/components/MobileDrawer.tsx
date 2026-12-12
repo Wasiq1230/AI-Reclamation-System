@@ -20,7 +20,8 @@ import {
   ChevronRight,
   ExternalLink,
   RefreshCw,
-  Cpu
+  Cpu,
+  Aperture
 } from "lucide-react";
 import { registerCloseHandler } from "@/lib/modalRegistry";
 import { getStoredUser, removeAuthToken, api } from "@/lib/api";
@@ -40,6 +41,7 @@ const moreItems = [
   {
     category: "Quality & Media",
     items: [
+      { label: "AI Valve Scanner", href: "/valve-scanner", icon: Aperture, desc: "OpenCV Live Camera & Auto-Fill" },
       { label: "Certificates Registry", href: "/certificates", icon: Award, desc: "QF-003-05-307 Certificates" },
       { label: "Valve Photos Gallery", href: "/photos", icon: Camera, desc: "Before & After HD Work Photos" },
       { label: "Inspection & Testing", href: "/inspections", icon: ClipboardCheck, desc: "Hydrostatic & Pneumatic Log" },

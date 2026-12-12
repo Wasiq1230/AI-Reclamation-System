@@ -1,4 +1,8 @@
 import os
+try:
+    import onnxruntime  # Load ONNX Runtime before WinRT/winocr initializes COM on Windows
+except ImportError:
+    onnxruntime = None
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.config import settings
@@ -21,6 +25,7 @@ from backend.app.routers import (
     audit,
     photos,
     automation,
+    valve_scanner,
     settings as sys_settings
 )
 
@@ -228,6 +233,7 @@ app.include_router(financials.router, prefix=settings.API_PREFIX)
 app.include_router(audit.router, prefix=settings.API_PREFIX)
 app.include_router(photos.router, prefix=settings.API_PREFIX)
 app.include_router(automation.router, prefix=settings.API_PREFIX)
+app.include_router(valve_scanner.router, prefix=settings.API_PREFIX)
 app.include_router(sys_settings.router, prefix=settings.API_PREFIX)
 
 if __name__ == "__main__":

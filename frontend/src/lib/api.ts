@@ -831,4 +831,60 @@ export const api = {
   async analyzeValvePhoto(photoId: number) {
     return request(`/automation/photos/${photoId}/analyze`, { method: "POST" });
   },
+
+  // AI Live Valve Scanner & Auto Certificate Mapping
+  async scanValveAnalyze(formData: FormData) {
+    return request("/valve-scanner/analyze", {
+      method: "POST",
+      body: formData,
+    });
+  },
+  async scanValveVerifyRemap(data: {
+    scan_id: string;
+    selected_job_id?: number | null;
+    verified_fields: Record<string, any>;
+  }) {
+    return request("/valve-scanner/verify-remap", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  async scanValveRegisterJob(data: any) {
+    return request("/valve-scanner/register-job", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  async scanValveGenerateCertificate(data: {
+    scan_id: string;
+    job_id: number;
+    action: "SAVE_DRAFT" | "SUBMIT_REVIEW" | "APPROVE" | "ISSUE";
+    certificate_fields: Record<string, any>;
+    save_evidence_photo: boolean;
+    photo_stage: "BEFORE" | "AFTER";
+    evidence_notes?: string;
+  }) {
+    return request("/valve-scanner/generate-certificate", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  async scanValveAttachPhoto(formData: FormData) {
+    return request("/valve-scanner/attach-photo", {
+      method: "POST",
+      body: formData,
+    });
+  },
+  async scanValveCompareEvidence(formData: FormData) {
+    return request("/valve-scanner/compare-evidence", {
+      method: "POST",
+      body: formData,
+    });
+  },
+  async getValveScanHistory(limit: number = 15) {
+    return request(`/valve-scanner/history?limit=${limit}`);
+  },
+  async getValveScanDetail(scanId: string) {
+    return request(`/valve-scanner/scans/${encodeURIComponent(scanId)}`);
+  },
 };

@@ -6,6 +6,10 @@ from typing import Dict, Any, Optional, List
 from PIL import Image, ImageOps, ImageEnhance
 import httpx
 try:
+    import onnxruntime  # Ensure ONNX Runtime loads prior to WinRT COM initialization
+except ImportError:
+    onnxruntime = None
+try:
     import winocr
 except ImportError:
     winocr = None

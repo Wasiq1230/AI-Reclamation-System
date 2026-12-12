@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     CERTIFICATES_DIR: str = os.getenv("CERTIFICATES_DIR", str(BASE_DIR / "storage" / "certificates"))
     DOCUMENTS_DIR: str = os.getenv("DOCUMENTS_DIR", str(BASE_DIR / "storage" / "documents"))
     PHOTOS_DIR: str = os.getenv("PHOTOS_DIR", str(BASE_DIR / "storage" / "photos"))
+    SCANS_DIR: str = os.getenv("SCANS_DIR", str(BASE_DIR / "storage" / "scans"))
 
     # Business Logic Defaults
     DEFAULT_VR_PREFIX: str = "FAB"
@@ -90,3 +91,5 @@ os.makedirs(settings.STORAGE_DIR, exist_ok=True)
 os.makedirs(settings.CERTIFICATES_DIR, exist_ok=True)
 os.makedirs(settings.DOCUMENTS_DIR, exist_ok=True)
 os.makedirs(settings.PHOTOS_DIR, exist_ok=True)
+os.makedirs(settings.SCANS_DIR, exist_ok=True)
+os.makedirs(os.path.join(settings.SCANS_DIR, "images"), exist_ok=True)
