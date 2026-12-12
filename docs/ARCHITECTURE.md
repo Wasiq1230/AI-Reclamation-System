@@ -2,59 +2,53 @@
 
 **AI Reclamation System** (built around the operational domain of Fauji Fertilizer Company Ltd. Fabrication Shop, Goth Machhi) is a multi-tier full-stack industrial application integrating a Next.js App Router frontend, a FastAPI backend, relational persistence (SQLite WAL / PostgreSQL 16), deterministic engineering standards compliance, computer-vision scanning, and multi-provider LLM orchestration.
 
-![End-to-End Architecture Diagram](architecture-diagram.png)
-
 ---
 
-## 1. High-Level Architectural Overview
+## 1. High-Level Enterprise Architecture & Judging Alignment
+
+![AI Reclamation System Enterprise Technical Architecture](./screenshots/system-architecture-diagram.png)
 
 ```mermaid
 flowchart TB
-    subgraph Clients["Client & Google Stitch Layer (UI/UX — 15 Marks)"]
-        STITCH["Google Stitch Artifact\n(Design Tokens & Layout Reference)"]
-        WEB["Desktop / Tablet / Mobile Browser\n(Next.js 16.5.1 + React 19 + @efferd/dashboard-5)"]
-        APK["Android Native Shell\n(Capacitor 8.5.3 WebView + Camera + Back Handler)"]
-        STITCH --> WEB
+    subgraph Clients["1. Client & Multi-Device Edge Tier (Vercel: ai-reclamation-system.vercel.app)"]
+        WEB["Web App (Next.js 16.5.1 Turbopack · React 19.3 · TypeScript 5)\n23 App Router Pages · @efferd/dashboard-5 · Ctrl+K Search · Light/Dark"]
+        APK["Capacitor 8.5.3 Android Shell (com.ffc.reclamation)\nNative Camera Capture · Back Handler · WebView Blob Export"]
+        MODULES["Core Interactive Modules\nsortable-06 Priority Queue (@dnd-kit) · SSE Copilot Client\nOpenCV Live Valve Scanner UI · Form QF-003-05-307 Digital Editor"]
     end
 
-    subgraph Edge["Vercel Edge & Proxy Layer"]
-        NEXT["Next.js App Router (23 Routes)\nai-reclamation-system.vercel.app · /api/* Reverse Proxy"]
-        UI["UI Modules\n• Efferd Dashboard-5 Shell\n• sortable-06 Priority Queue (@dnd-kit)\n• Engineering Copilot SSE Client\n• OpenCV Live Valve Scanner UI\n• Form QF-003-05-307 Certificate Editor"]
+    subgraph Edge["2. Edge Reverse Proxy & Resilient Client (frontend/src/lib/api.ts)"]
+        PROXY["Next.js /api/* Rewrite Proxy -> BACKEND_API_URL\n8x Exponential Cold-Boot Retry · Offline Health Telemetry · SSE Streamer"]
     end
 
-    subgraph API["FastAPI Backend & Security Gateways (Render)"]
-        MW["Security & Reliability Middleware\n• SecurityHeadersMiddleware (CSP/HSTS/Frame)\n• RateLimitMiddleware (Sliding-window IP)\n• RequestSizeLimitMiddleware (15 MB Cap)\n• CORSMiddleware"]
-        AUTH["JWT HS256 + RBAC Auth Layer\n5 Roles: admin, fab_shop, technician, inspector, viewer"]
-        ROUTERS["14 API Router Modules (89 Endpoints)"]
+    subgraph API["3. FastAPI 0.143 Security, Auth & Routing Core (Render: ffc-reclamation-api.onrender.com)"]
+        MW["4-Layer Security Middleware (middleware/security.py)\nSecurityHeaders (HSTS/CSP/Camera) · RateLimit (10/m Auth, 240/m API)\nRequestSizeLimit (15 MB Cap) · CORSMiddleware"]
+        AUTH["JWT HS256 Auth & 5-Role RBAC (services/auth.py)\nBcrypt · E.164 Phone · 5-Attempt Lockout · admin/fab_shop/technician/inspector/viewer"]
+        ROUTERS["13 Modular API Routers (79 OpenAPI Paths · 94 HTTP Operations)\nauth · jobs · automation · valve_scanner · certificates · technical\nphotos · documents · financials · reports · org · audit · settings"]
     end
 
-    subgraph Services["Core Domain, OpenCV & Google AI Services Layer (35 Marks)"]
-        ENG["ai_engine.py\nRisk Score (0-100), Priority Tiers,\nRepair vs New ROI, Tech Load Balancer"]
-        STD["standards_engine.py\nASME B16.34 CWP Lookup & API 598 Hydro/Pneumatic Targets"]
-        LLM["llm_gateway.py\nGoogle Gemini · Groq · OpenAI · OpenRouter · Ollama\nFernet Encrypted Key Storage + Retries + SSE"]
-        SCAN["valve_scanner_service.py\nOpenCV Contour/Nameplate ROI + RapidOCR ONNX + WinOCR + Vision LLM"]
-        VIS["vision_service.py\nPIL/NumPy Rust/Pitting/Smoothness Analysis"]
-        OCR["ocr_service.py\nForm QF-003-05-307 Optical Scanner"]
-        PDF["certificate_pdf.py\nReportLab Vector A4 PDF + QR Code"]
-        ALRT["alert_service.py & audit_service.py\nShop Alerts + Immutable Event Trail"]
+    subgraph Services["4. Deterministic Engineering, Google AI & Computer Vision Core"]
+        LLM["Google Gemini & Multi-Provider LLM Gateway (llm_gateway.py)\nGemini 3.5 Flash · Groq (Qwen 3.8 / GPT-OSS-120B) · OpenAI · OpenRouter · Ollama\nFernet Encrypted Secrets · Zero Fake Fallbacks"]
+        SCAN["OpenCV Live Valve Scanner & OCR (valve_scanner_service.py · ocr_service.py)\nLaplacian QA · LAB CLAHE · Canny Contours · Nameplate ROI Crop\nRapidOCR ONNX + WinOCR + Vision LLM · REQUIRES VERIFICATION Guard"]
+        ENG["Deterministic AI & Priority Engine (ai_engine.py)\n0-100 Risk Score · Wall Loss >=25% Condemn · 0.5mm API 598 Limit\nRepair vs New PKR ROI · Auto-Assign Load Balancer · DB Copilot"]
+        STD["Standards & Compliance (standards_engine.py)\nASME B16.34 CWP (150#-2500#) · API 598 Hydro 1.5x Shell / 1.1x Seat"]
+        VIS["Surface CV & Document Builders\nvision_service.py (PIL/NumPy Delta) · certificate_pdf.py (ReportLab QF-003 + QR)\nexport_service.py (.xlsx / .csv) · audit_service.py · id_generator.py"]
     end
 
-    subgraph Storage["Persistence, Idempotent Snapshot & Phase 2 Scale"]
-        DB[("SQLite WAL / PostgreSQL 16\n23 Relational Tables")]
-        SEED["seed_snapshot_loader.py + backend/storage/\nAuto-Restores 10 Orders · 17 Valves · 9 Certs · 3 Photos · PKR 15.59M"]
-        ROAD["Phase 2 Google Cloud Scale Roadmap\nCloud Run · BigQuery Fleet Analytics · Gemma Edge"]
+    subgraph Data["5. Persistence, Organizational Isolation & Cloud Scale"]
+        DB[("SQLite WAL (Dev/Render) / PostgreSQL 16 (Prod)\n21 SQLAlchemy ORM Tables · seed_snapshot_loader.py (10 Jobs, 9 Certs, Photos)")]
+        FS["Binary Storage (backend/storage/)\ncertificates/ · photos/ · documents/ · scans/"]
+        CLOUD["Phase 2 Google Cloud Scale Roadmap\nGoogle Cloud Run · BigQuery Fleet Analytics · Gemma Edge Offline"]
     end
 
-    WEB --> NEXT
-    APK --> NEXT
-    NEXT --> UI
-    NEXT -->|"HTTP / SSE (/api/*)"| MW
+    WEB & APK --> MODULES
+    MODULES --> PROXY
+    PROXY -->|"HTTPS / SSE (/api/*)"| MW
     MW --> AUTH
     AUTH --> ROUTERS
-    ROUTERS --> ENG & STD & LLM & SCAN & VIS & OCR & PDF & ALRT
-    ENG & ALRT & SCAN & PDF & ROUTERS --> DB
-    SEED --> DB
-    SCAN & PDF & ROUTERS --> SEED
+    ROUTERS --> LLM & SCAN & ENG & STD & VIS
+    ENG & SCAN & VIS & ROUTERS --> DB
+    SCAN & VIS & ROUTERS --> FS
+    DB -.->|"Phase 2 Telemetry Sync"| CLOUD
 ```
 
 ---
@@ -111,3 +105,24 @@ Organization Hierarchy (Enforced at Registration, Update & Reporting)
 └── External Customers (EXTERNAL)
     └── Registered corporate clients (e.g., Engro Fertilizers, Fatima Fertilizer)
 ```
+
+---
+
+## 5. End-to-End Engineering Workflow & Judging Criteria Traceability
+
+```mermaid
+flowchart LR
+    S1["1. Multimodal Intake\n/valve-scanner (OpenCV+OCR)\n/jobs/new (Voice NLP)\n/jobs/scan (Slip OCR)"] --> S2["2. Deterministic Triage\n0-100 Risk Score · Condemn Guard\nASME B16.34 CWP · PKR ROI"]
+    S2 --> S3["3. Priority Queue\n@dnd-kit sortable-06\nAuto-Assign & AI Parts"]
+    S3 --> S4["4. Shop Execution\nStelliting · Machining · Lapping\nPIL/NumPy Before/After Photos"]
+    S4 --> S5["5. API 598 Testing\n1.5x Shell · 1.1x Seat Hydro\n80 PSI Pneumatic"]
+    S5 --> S6["6. Digital QF-003 Release\nHTML5 Signature · QR Code\nReportLab A4 PDF · Excel Audit"]
+```
+
+| Judging Category (100 Marks) | Verified Technical Implementation in This Architecture |
+|---|---|
+| **1. Problem, Solution & Innovation (20 Marks)** | Eliminates blind paper FIFO queues & premature valve scrapping via millimeter-tolerance triage (`0.5 mm` pitting limit, `>=25%` wall-loss condemn threshold) and repair-over-replace ROI (`PKR 15.59M` net savings tracked). |
+| **2. Functionality, Technical Depth & Google Ecosystem (35 Marks)** | `23` Next.js 16.5.1 routes + `13` FastAPI routers (`79` OpenAPI paths / `94` HTTP ops) + `21` ORM tables + OpenCV contour/ROI pipeline + RapidOCR ONNX + **Google Gemini** (`gemini-3.5-flash`) & Groq SSE Copilot + ReportLab vector PDF engine. |
+| **3. Event-Day Challenge Implementation (15 Marks)** | Runtime hot-swappable `llm_gateway.py` (`/settings`), isolated service engines, idempotent sanitized DB snapshot restorer (`seed_snapshot_loader.py`), Capacitor Android sync, and `39/39` Pytest regression guardrails. |
+| **4. UI/UX & User Experience (15 Marks)** | Clean opaque `@efferd/dashboard-5` design system (`Light`/`Dark`), `Ctrl+K` global command palette, responsive `375px–1920px` layouts, and Capacitor `8.5.3` native Android shell. |
+| **5. Demo Video & Real-World Potential (15 Marks)** | Live verified deployment on Vercel (`https://ai-reclamation-system.vercel.app`) & Render (`https://ffc-reclamation-api.onrender.com`), downloadable Form `QF-003-05-307` PDFs, and an explicit **Phase 2 Google Cloud Roadmap** (`Cloud Run`, `BigQuery`, `Gemma Edge`). |

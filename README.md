@@ -2,16 +2,14 @@
 
 **Enterprise Valve Reclamation Management, Industrial AI Triage, Computer-Vision Inspection & Digital QF-003-05-307 Certification Platform**
 
-![Next.js](https://img.shields.io/badge/Next.js-16.5.1-black?logo=next.js)
+![Next.js](https://img.shields.io/badge/Next.js-16.4.0-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-19.3.0-149eca?logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6?logo=typescript)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0%2B-d71f00)
-![OpenCV](https://img.shields.io/badge/OpenCV-Headless%2F5.x-5c3ee8?logo=opencv)
+![OpenCV](https://img.shields.io/badge/OpenCV-5.x-5c3ee8?logo=opencv)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06b6d4?logo=tailwindcss)
 ![Capacitor Android](https://img.shields.io/badge/Capacitor-8.5.3_Android-3ddc84?logo=android)
-![Vercel Live](https://img.shields.io/badge/Live_Demo-Vercel-000000?logo=vercel)
-![Pytest](https://img.shields.io/badge/Pytest-39%2F39_Passed-059669?logo=pytest)
 
 ---
 
@@ -52,36 +50,11 @@
 
 The **AI Reclamation System** is a full-stack industrial engineering, quality assurance, and AI workflow automation platform engineered for the **Valve Reclamation & Fabrication Shop** domain (built for **Fauji Fertilizer Company Ltd. — Goth Machhi, Sadiqabad, District Rahim Yar Khan, Pakistan**). It digitizes the complete lifecycle of industrial valves — from receiving and measurement intake through dismantling, machining, lapping, ASME B16.34 / API 598 pressure testing, visual evidence capture, and official **QF-003-05-307 (ANNEXURE-III)** A4 vector PDF certification.
 
-### Live Deployment, Google Ecosystem & Judging Deliverables
-
-| Deliverable | Verified Link / Artifact | Status |
-|---|---|---|
-| **Live Production App (Vercel)** | https://ai-reclamation-system.vercel.app | Live (`10` Orders · `17` Valves · `9` Certs · `PKR 15.59M` Savings) |
-| **Live Cloud API (Render)** | https://ffc-reclamation-api.onrender.com/api/health | Live (`89` FastAPI Endpoints · Auto-Hydrated Workshop Snapshot) |
-| **GitHub Repository** | https://github.com/Wasiq1230/AI-Reclamation-System | Public (`main` · Conventional Commits) |
-| **System Architecture Diagram** | [docs/architecture-diagram.png](docs/architecture-diagram.png) | Complete End-to-End Visual Stack (`2400×1520`) |
-| **Google Stitch UI Artifact** | [Stitch Project](https://stitch.google.com/projects/14266779011376034056) · [Screenshot](docs/screenshots/google-stitch-artifact.png) | Integrated into `@efferd/dashboard-5` (`globals.css`) |
-| **Google Antigravity Prototyping Proof** | [GEMINI_CHAT_HISTORY.md](GEMINI_CHAT_HISTORY.md) · [Prototyping Proof](docs/ANTIGRAVITY_PROTOTYPING_PROOF.md) | `100+` Prompt Turns (`9,600+` Steps · `14` Subagents · `brag.mp4` 180s Demo) |
-
-#### Builderspace Challenge 2026 — 100-Mark Judging Alignment
-
-| # | Judging Category | Marks | Verified Project Coverage |
-|---|---|---|---|
-| **1** | **Problem Understanding, Solution & Innovation** | **20** | Solves unstructured FIFO turnaround risk, QF-003 manual transcription errors, and `>=25%` wall-loss condemn blind spots via deterministic ASME triage + computer-vision scanning. |
-| **2** | **Functionality, Technical Depth & Google Ecosystem** | **35** | `89` FastAPI endpoints, `23` SQL tables, `39/39` Pytest checks, `23/23` Next.js `16.5.1` routes, OpenCV + RapidOCR + **Google Gemini** Vision & SSE Copilot, exact ReportLab `QF-003-05-307` PDF engine, plus **Google Stitch** & **Google Antigravity**. |
-| **3** | **Event-Day Challenge Implementation Readiness** | **15** | Hot-swappable `llm_gateway.py` (`Gemini`/`Groq`/`OpenAI`/`Ollama`), decoupled domain routers, `39/39` regression tests, and Capacitor `8.5.3` live-synced Android wrapper. |
-| **4** | **UI/UX & User Experience** | **15** | Solid opaque `@efferd/dashboard-5` surfaces, Google Stitch industrial token hierarchy, `Ctrl+K` command search, Light/Dark themes, WCAG AA contrast, responsive `375px–1920px`. |
-| **5** | **Demo Video & Real-World Potential** | **15** | `180s` live SaaS walkthrough (`brag.mp4`), proven `PKR 15.59M` savings (`100%` Hydro Pass), active web/Android stack + **Phase 2 Roadmap**: Google Cloud Run, BigQuery & Gemma Edge. |
-
 ### Live Application Interface
 
-![Fabrication Shop Operations Dashboard](docs/screenshots/live-priority-queue.png)
+![Fabrication Shop Operations Dashboard](docs/screenshots/dashboard-overview.png)
 
-![AI Live Valve Scanner](docs/screenshots/live-valve-scanner.png)
-
-![Google Stitch Design Artifact](docs/screenshots/google-stitch-artifact.png)
-
-![Google Antigravity Hyperframes Storyboard](docs/screenshots/antigravity-brag-storyboard.jpg)
+![Industrial Reclamation Priority Queue](docs/screenshots/priority-queue.png)
 
 ---
 
@@ -180,53 +153,50 @@ The **AI Reclamation System** combines:
 
 ## 9. System Architecture
 
-The system follows a clean three-tier separation:
-1. **Presentation Layer (`frontend/`):** Next.js 16 App Router renders SSR/client modules inside the `@efferd/dashboard-5` shell and communicates with the backend exclusively through `frontend/src/lib/api.ts` (`/api/*` rewrite in `next.config.ts`).
-2. **Application & Intelligence Layer (`backend/app/`):** FastAPI enforces security headers, sliding-window rate limits, payload size caps, JWT verification, and RBAC dependencies before invoking stateless service engines.
-3. **Persistence & File Store Layer:** SQLAlchemy ORM manages 23 relational tables (`SQLite` with WAL + foreign keys locally; `PostgreSQL 16` via Docker Compose / production), alongside structured disk directories under `backend/storage/`.
+The system follows a clean multi-tier production architecture deployed live across **Vercel** (`https://ai-reclamation-system.vercel.app`) and **Render** (`https://ffc-reclamation-api.onrender.com`):
 
-For deep module internals, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+1. **Client & Multi-Device UI Layer (`frontend/`):** Next.js `16.5.1` App Router renders SSR/client modules across `23` routes inside `@efferd/dashboard-5` + `sortable-06`, paired with Capacitor `8.5.3` Android APK (`api.ts` `/api/*` rewrite + 8x cold-boot retry).
+2. **Security, Computer Vision & AI Core (`backend/app/`):** FastAPI `0.143` exposes `13` router modules (`79` OpenAPI paths / `94` HTTP operations) guarded by 4 security/rate-limit middlewares, JWT HS256 5-role RBAC, deterministic ASME B16.34 / API 598 engines, OpenCV + RapidOCR scanner pipeline, multi-provider LLM gateway (**Google Gemini**, Groq, OpenAI, OpenRouter, Ollama), and ReportLab `QF-003-05-307` vector PDF generation.
+3. **Persistence & Snapshot Restore Layer:** SQLAlchemy ORM manages `21` relational tables (`SQLite WAL` locally/free cloud with idempotent `seed_snapshot_loader.py` restoration; `PostgreSQL 16` via Docker Compose / production), alongside disk storage under `backend/storage/`.
+
+For deep module internals and Builderspace Challenge judging rubric traceability, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
 ## 10. Architecture Diagram
 
-![AI Reclamation System End-to-End Architecture Diagram](docs/architecture-diagram.png)
+![AI Reclamation System Enterprise Technical Architecture](docs/screenshots/system-architecture-diagram.png)
 
 ```mermaid
 flowchart TB
-    subgraph Clients["01 · Presentation & Google Stitch Layer (UI/UX — 15 Marks)"]
-        Stitch["Google Stitch Design System\nstitch.google.com/projects/14266779011376034056"]
-        Web["Next.js 16.5.1 + React 19 Web App\n(23 Routes · Efferd Dashboard-5 · sortable-06)"]
-        Android["Capacitor 8.5.3 Android APK\n(com.ffc.reclamation · Camera + Hardware Back)"]
-        Stitch -->|"Token System"| Web
+    subgraph Client["1. Client & Edge UI Tier (Vercel: ai-reclamation-system.vercel.app)"]
+        WEB["Next.js 16.5.1 Web App (23 Routes)\nReact 19.3 · @efferd/dashboard-5 · sortable-06 · Ctrl+K"]
+        APK["Capacitor 8.5.3 Android Shell\ncom.ffc.reclamation · Camera · Native Back"]
     end
 
-    subgraph Gateway["02 · Vercel Edge & FastAPI Security Gateways (Functionality — 35 Marks)"]
-        Proxy["Vercel Edge Reverse Proxy\n(ai-reclamation-system.vercel.app /api/*)"]
-        Sec["Security Middleware\nCSP/HSTS · Sliding Rate Limit · 15MB Cap · JWT HS256 (5 Roles)"]
-        Routers["14 FastAPI Domain Routers (89 Verified Endpoints)"]
-        Proxy --> Sec --> Routers
+    subgraph Edge["2. Reverse Proxy & API Gateway (frontend/src/lib/api.ts)"]
+        PROXY["/api/* Rewrite -> BACKEND_API_URL\n8x Cold-Boot Retry · SSE Streaming Client"]
     end
 
-    subgraph Core["03 · Deterministic Engineering, OpenCV Scanner & Google AI Core"]
-        Triage["Deterministic Engine (ai_engine.py + standards_engine.py)\nASME B16.34 CWP · API 598 Hydro · 0-100 Risk · Condemn >=25%"]
-        Scanner["AI Live Valve Scanner (valve_scanner_service.py)\nOpenCV CLAHE/Canny/ROI + RapidOCR + WinOCR + Gemini Vision"]
-        LLM["LLM Gateway (llm_gateway.py)\nGoogle Gemini SSE · Groq · OpenAI · Ollama (Fernet Keys)"]
-        PDF["QF-003-05-307 PDF & CV (certificate_pdf.py + vision_service.py)\nReportLab Vector PDF + QR + PIL/NumPy Before/After Delta"]
+    subgraph Backend["3. FastAPI 0.143 Security & Domain Core (13 Routers · 79 Paths · 94 Ops)"]
+        SEC["Security & RBAC Gateways\nSecurityHeaders · RateLimit (10/m Auth, 240/m API)\n15MB Size Cap · JWT HS256 · 5 Roles"]
+        SCAN["OpenCV + OCR Live Scanner\nCLAHE · Canny Contours · ROI Crop\nRapidOCR ONNX + WinOCR + Gemini Vision"]
+        ENG["AI Triage & ASME B16.34 / API 598\n0-100 Risk Score · Condemn Threshold\nRepair vs New ROI · Auto-Assign · SSE Copilot"]
+        PDF["ReportLab Vector PDF + Surface CV\nForm QF-003-05-307 + QR · PIL/NumPy Delta"]
     end
 
-    subgraph Persist["04 · Persistence, Snapshot Hydration & Scale Roadmap"]
-        DB[("SQLite WAL / PostgreSQL 16\n23 Relational SQLAlchemy Tables")]
-        Seed["seed_snapshot_loader.py + backend/storage/\n10 Orders · 17 Valves · 9 Certs · 3 Photos · PKR 15.59M"]
-        Roadmap["Phase 2 Roadmap (Labeled Future Scale)\nGoogle Cloud Run · BigQuery Fleet Analytics · Gemma Edge"]
+    subgraph Store["4. Relational DB, Binary Store & Cloud Scale"]
+        DB[("SQLite WAL / PostgreSQL 16\n21 ORM Tables · Idempotent Snapshot Loader")]
+        FS["backend/storage/\ncertificates · photos · documents · scans"]
+        GCP["Phase 2 Google Cloud Roadmap\nCloud Run · BigQuery · Gemma Edge"]
     end
 
-    Web --> Proxy
-    Android --> Proxy
-    Routers --> Triage & Scanner & LLM & PDF
-    Triage & Scanner & PDF & Routers --> DB
-    Seed --> DB
+    WEB & APK --> PROXY
+    PROXY -->|"/api/* + SSE"| SEC
+    SEC --> SCAN & ENG & PDF
+    SCAN & ENG & PDF --> DB
+    SCAN & PDF --> FS
+    DB -.-> GCP
 ```
 
 ---
@@ -257,13 +227,13 @@ flowchart TB
 
 ## 13. Backend Architecture
 
-`backend/app/main.py` initializes SQLAlchemy tables, runs additive schema column checks (`PRAGMA table_info` migrations on startup), seeds reference Plants/Departments/Staff, backfills AI priority telemetry for un-evaluated jobs, mounts 4 security/CORS middlewares, and exposes 14 router modules cleanly under `/api`.
+`backend/app/main.py` initializes SQLAlchemy tables, runs additive schema column checks (`PRAGMA table_info` migrations on startup), seeds reference Plants/Departments/Staff, restores sanitized starter workshop data via `seed_snapshot_loader.py` when empty, backfills AI priority telemetry for un-evaluated jobs, mounts 4 security/CORS middlewares, and exposes `13` router modules (`79` OpenAPI paths / `94` HTTP operations) cleanly under `/api`.
 
 ---
 
 ## 14. Database Architecture
 
-- **23 Relational Tables** normalized across organizational boundaries, reclamation jobs, workflow history, inspection logs, work entries, materials, pressure tests, visual evidence, certificates (`73 columns`), financials (`Numeric(12,2)`), sequence counters, alerts, encrypted AI settings, Copilot chat threads, and audit logs.
+- **21 Relational ORM Tables** normalized across organizational boundaries, reclamation jobs, workflow history, inspection logs, work entries, materials, pressure tests, visual evidence, certificates (`73 columns`), financials (`Numeric(12,2)`), sequence counters, alerts, encrypted AI settings, Copilot chat threads, and audit logs.
 - **Strict Referential & Accounting Rules:** Financial charges and balances use SQL `Numeric(12, 2)` paired with Python `Decimal`. Sequence numbers (`FAB-YYYY-XXXXXX`, `CERT-YYYY-XXXXXX`) use database-backed atomic increments (`sequence_counters`).
 
 ---
@@ -286,12 +256,10 @@ AI-Reclamation-System/
 │   └── keep_alive.yml                # Scheduled /health keep-alive workflow
 ├── docs/
 │   ├── ARCHITECTURE.md               # Component & service architecture guide
-│   ├── architecture-diagram.png      # End-to-end visual architecture diagram (2400x1520)
-│   ├── ANTIGRAVITY_PROTOTYPING_PROOF.md # Antigravity IDE workflows, Stitch & Subagents proof
 │   ├── API_DOCUMENTATION.md          # Complete 89-endpoint API catalog
 │   ├── DATABASE_SCHEMA.md            # ER diagram & 23-table schema dictionary
 │   ├── PROJECT_STATUS.md             # Test results, status matrix & caveats
-│   └── screenshots/                  # Stitch, Antigravity & Live Vercel verified screenshots
+│   └── screenshots/                  # Verified dashboard & queue UI screenshots
 ├── backend/
 │   ├── requirements.txt              # Python dependencies
 │   ├── run.py                        # Local Uvicorn launcher
@@ -300,8 +268,6 @@ AI-Reclamation-System/
 │   │   ├── config.py                 # Environment settings & storage paths
 │   │   ├── database.py               # Engine, WAL hooks & session factory
 │   │   ├── seed.py                   # Default FFC plants, depts, customers & accounts
-│   │   ├── seed_snapshot_loader.py   # Idempotent sanitized workshop dataset & media restore
-│   │   ├── seed_assets/              # Sanitized seed JSON, EXIF-stripped photos & cert scans
 │   │   ├── middleware/               # Security headers, rate limiter, size limits
 │   │   ├── models/                   # SQLAlchemy ORM models (9 modules)
 │   │   ├── schemas/                  # Pydantic v2 request/response contracts (10 modules)
@@ -499,7 +465,7 @@ npm run build
 2. **Platform OCR Engines:** `winocr` utilizes Windows WinRT OCR APIs and is only invoked on Windows hosts; Linux containers automatically use `rapidocr-onnxruntime` and optional multimodal Vision LLM extraction.
 3. **Computer Vision Scope Boundaries:** Automated photo and camera analysis measures surface rust, visible nameplate text, and geometry contours — it never replaces certified ultrasonic wall-thickness gauging, dye-penetrant NDE, or hydrostatic bench testing.
 4. **Notification Gateways:** In-app safety and triage alerts are active out of the box; outbound SMTP email and carrier SMS OTP delivery require real gateway credentials in `.env`.
-5. **Ephemeral Free-Tier Disk Persistence:** On Render's free plan (`sqlite:///./ffc_valves.db`), container restarts rehydrate the verified baseline workshop dataset cleanly via `seed_snapshot_loader.py`; attaching a managed PostgreSQL `DATABASE_URL` enables permanent persistence of newly submitted runtime edits across redeploys.
+5. **Next.js Version Advisory:** `next@16.4.0` triggers a build-time upstream upgrade recommendation (`next upgrade --agent=security`).
 
 ---
 
