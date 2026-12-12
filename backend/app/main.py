@@ -195,6 +195,16 @@ def on_startup():
 
     seed_database()
 
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        try:
+            from backend.app.database import SessionLocal
+            from backend.app.seed_snapshot_loader import seed_demo_snapshot
+            with SessionLocal() as db:
+                if seed_demo_snapshot(db):
+                    print("Restored workshop snapshot dataset (jobs, certificates, tests, photos).")
+        except Exception as e:
+            print("Snapshot restore notice:", e)
+
     # Backfill AI priority scores for pre-existing jobs if not yet evaluated
     try:
         from backend.app.database import SessionLocal
