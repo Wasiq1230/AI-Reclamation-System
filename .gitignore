@@ -70,6 +70,8 @@ find_grid.py
 !frontend/public/*.svg
 !docs/screenshots/*.png
 !docs/screenshots/*.jpg
+!backend/app/seed_assets/photos/*.jpg
+!backend/app/seed_assets/documents/*.jpg
 
 # Android & Binaries
 *.apk
