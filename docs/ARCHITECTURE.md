@@ -2,32 +2,36 @@
 
 **AI Reclamation System** (built around the operational domain of Fauji Fertilizer Company Ltd. Fabrication Shop, Goth Machhi) is a multi-tier full-stack industrial application integrating a Next.js App Router frontend, a FastAPI backend, relational persistence (SQLite WAL / PostgreSQL 16), deterministic engineering standards compliance, computer-vision scanning, and multi-provider LLM orchestration.
 
+![End-to-End Architecture Diagram](architecture-diagram.png)
+
 ---
 
 ## 1. High-Level Architectural Overview
 
 ```mermaid
 flowchart TB
-    subgraph Clients["Client Layer"]
-        WEB["Desktop / Tablet / Mobile Browser\n(Next.js 16 + React 19 + @efferd/dashboard-5)"]
-        APK["Android Native Shell\n(Capacitor 8.x WebView + Camera + Back Handler)"]
+    subgraph Clients["Client & Google Stitch Layer (UI/UX — 15 Marks)"]
+        STITCH["Google Stitch Artifact\n(Design Tokens & Layout Reference)"]
+        WEB["Desktop / Tablet / Mobile Browser\n(Next.js 16.5.1 + React 19 + @efferd/dashboard-5)"]
+        APK["Android Native Shell\n(Capacitor 8.5.3 WebView + Camera + Back Handler)"]
+        STITCH --> WEB
     end
 
-    subgraph Edge["Frontend & Proxy Layer (Port 3000)"]
-        NEXT["Next.js App Router (23 Routes)\n/api/* Reverse Proxy Rewrite"]
+    subgraph Edge["Vercel Edge & Proxy Layer"]
+        NEXT["Next.js App Router (23 Routes)\nai-reclamation-system.vercel.app · /api/* Reverse Proxy"]
         UI["UI Modules\n• Efferd Dashboard-5 Shell\n• sortable-06 Priority Queue (@dnd-kit)\n• Engineering Copilot SSE Client\n• OpenCV Live Valve Scanner UI\n• Form QF-003-05-307 Certificate Editor"]
     end
 
-    subgraph API["FastAPI Backend & Security Gateways (Port 8000)"]
+    subgraph API["FastAPI Backend & Security Gateways (Render)"]
         MW["Security & Reliability Middleware\n• SecurityHeadersMiddleware (CSP/HSTS/Frame)\n• RateLimitMiddleware (Sliding-window IP)\n• RequestSizeLimitMiddleware (15 MB Cap)\n• CORSMiddleware"]
         AUTH["JWT HS256 + RBAC Auth Layer\n5 Roles: admin, fab_shop, technician, inspector, viewer"]
         ROUTERS["14 API Router Modules (89 Endpoints)"]
     end
 
-    subgraph Services["Core Domain & AI Services Layer"]
+    subgraph Services["Core Domain, OpenCV & Google AI Services Layer (35 Marks)"]
         ENG["ai_engine.py\nRisk Score (0-100), Priority Tiers,\nRepair vs New ROI, Tech Load Balancer"]
         STD["standards_engine.py\nASME B16.34 CWP Lookup & API 598 Hydro/Pneumatic Targets"]
-        LLM["llm_gateway.py\nGroq / Gemini / OpenAI / OpenRouter / Ollama\nFernet Encrypted Key Storage + Retries + SSE"]
+        LLM["llm_gateway.py\nGoogle Gemini · Groq · OpenAI · OpenRouter · Ollama\nFernet Encrypted Key Storage + Retries + SSE"]
         SCAN["valve_scanner_service.py\nOpenCV Contour/Nameplate ROI + RapidOCR ONNX + WinOCR + Vision LLM"]
         VIS["vision_service.py\nPIL/NumPy Rust/Pitting/Smoothness Analysis"]
         OCR["ocr_service.py\nForm QF-003-05-307 Optical Scanner"]
@@ -35,9 +39,10 @@ flowchart TB
         ALRT["alert_service.py & audit_service.py\nShop Alerts + Immutable Event Trail"]
     end
 
-    subgraph Storage["Persistence & File Storage"]
-        DB[("SQLite WAL (Dev)\nPostgreSQL 16 (Prod)\n23 Relational Tables")]
-        FS["Local / Docker Volume Storage\n• backend/storage/certificates/\n• backend/storage/documents/\n• backend/storage/photos/\n• backend/storage/scans/"]
+    subgraph Storage["Persistence, Idempotent Snapshot & Phase 2 Scale"]
+        DB[("SQLite WAL / PostgreSQL 16\n23 Relational Tables")]
+        SEED["seed_snapshot_loader.py + backend/storage/\nAuto-Restores 10 Orders · 17 Valves · 9 Certs · 3 Photos · PKR 15.59M"]
+        ROAD["Phase 2 Google Cloud Scale Roadmap\nCloud Run · BigQuery Fleet Analytics · Gemma Edge"]
     end
 
     WEB --> NEXT
@@ -48,14 +53,15 @@ flowchart TB
     AUTH --> ROUTERS
     ROUTERS --> ENG & STD & LLM & SCAN & VIS & OCR & PDF & ALRT
     ENG & ALRT & SCAN & PDF & ROUTERS --> DB
-    SCAN & PDF & ROUTERS --> FS
+    SEED --> DB
+    SCAN & PDF & ROUTERS --> SEED
 ```
 
 ---
 
 ## 2. Frontend Architecture (`frontend/`)
 
-- **Framework:** Next.js `16.4.0` (App Router, Turbopack), React `19.3.0`, TypeScript `5`, Tailwind CSS v4.
+- **Framework:** Next.js `16.5.1` (App Router, Turbopack), React `19.3.0`, TypeScript `5`, Tailwind CSS v4.
 - **Design System & Shell:**
   - Configured with `shadcn/ui` (`style: "base-nova"`, `@base-ui/react`) and `@efferd/dashboard-5` (`app-shell.tsx`, `app-sidebar.tsx`, `app-header.tsx`, `nav-user.tsx`, `theme-switcher.tsx`, `share-bar-list.tsx`, Recharts `ui/chart.tsx`).
   - Supports clean solid opaque **Light** (default) and **Dark** themes via `next-themes`.
