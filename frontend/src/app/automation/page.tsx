@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
+import { ReclamationPriorityQueue } from "@/components/ui/sortable-06";
 import {
   Cpu,
   RefreshCw,
@@ -12,12 +13,10 @@ import {
   CheckCircle2,
   Wrench,
   UserCheck,
-  PackagePlus,
   Gauge,
   ShieldAlert,
   TrendingUp,
   Layers,
-  ArrowUpRight,
   Activity,
   Info,
   Plus,
@@ -260,22 +259,6 @@ export default function AutomationControlCenterPage() {
     }
   };
 
-  const priorityBadgeClass = (prio: string) => {
-    const p = (prio || "NORMAL").toUpperCase();
-    if (p === "EMERGENCY") return "bg-rose-600 text-white border-rose-700";
-    if (p === "URGENT") return "bg-orange-500 text-white border-orange-600";
-    if (p === "HIGH") return "bg-amber-100 text-amber-900 border-amber-300";
-    if (p === "LOW") return "bg-slate-100 text-slate-600 border-slate-200";
-    return "bg-sky-50 text-sky-800 border-sky-200";
-  };
-
-  const scoreColorClass = (score: number) => {
-    if (score >= 82) return "text-rose-600 bg-rose-50 border-rose-200";
-    if (score >= 65) return "text-orange-600 bg-orange-50 border-orange-200";
-    if (score >= 45) return "text-amber-700 bg-amber-50 border-amber-200";
-    return "text-emerald-700 bg-emerald-50 border-emerald-200";
-  };
-
   return (
     <div className="ffc-page">
       <PageHeader
@@ -287,7 +270,7 @@ export default function AutomationControlCenterPage() {
               type="button"
               onClick={() => handleBatchReprioritize(false)}
               disabled={busyId !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-2xs disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-foreground bg-card border border-border rounded-xl hover:bg-muted transition shadow-2xs disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${busyId === "batch_rerank" ? "animate-spin" : ""}`} />
               <span>Re-Rank Queue</span>
@@ -296,7 +279,7 @@ export default function AutomationControlCenterPage() {
               type="button"
               onClick={() => handleBatchReprioritize(true)}
               disabled={busyId !== null}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition shadow-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition shadow-xs disabled:opacity-50 cursor-pointer"
             >
               <UserCheck className="w-3.5 h-3.5" />
               <span>{busyId === "batch_assign" ? "Assigning..." : "Auto-Assign Unassigned"}</span>
@@ -309,19 +292,19 @@ export default function AutomationControlCenterPage() {
         <div
           className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
             actionBanner.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+              : "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
           }`}
         >
           <div className="flex items-center gap-2 font-medium">
             {actionBanner.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
             )}
             <span>{actionBanner.text}</span>
           </div>
-          <button onClick={() => setActionBanner(null)} className="text-[11px] font-bold opacity-70 hover:opacity-100">
+          <button onClick={() => setActionBanner(null)} className="text-[11px] font-bold opacity-70 hover:opacity-100 cursor-pointer">
             Dismiss
           </button>
         </div>
@@ -329,62 +312,62 @@ export default function AutomationControlCenterPage() {
 
       {/* Top AI Telemetry KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-          <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs">
+          <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
             <span>Evaluated Valves</span>
-            <Layers className="w-4 h-4 text-slate-400" />
+            <Layers className="w-4 h-4 text-muted-foreground" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{analytics?.total_jobs_evaluated ?? jobs.length}</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Avg Risk Score: {analytics?.average_priority_score ?? 0}/100</p>
+          <p className="text-2xl font-bold text-foreground mt-1 tabular-nums">{analytics?.total_jobs_evaluated ?? jobs.length}</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">Avg Risk Score: {analytics?.average_priority_score ?? 0}/100</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-          <div className="flex items-center justify-between text-[10px] font-bold text-rose-600 uppercase tracking-wider">
+        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs">
+          <div className="flex items-center justify-between text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
             <span>Emergency / Urgent</span>
             <AlertTriangle className="w-4 h-4 text-rose-500" />
           </div>
-          <p className="text-2xl font-bold text-rose-600 mt-1">
+          <p className="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
             {(analytics?.priority_distribution?.EMERGENCY || 0) + (analytics?.priority_distribution?.URGENT || 0)}
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
             {analytics?.priority_distribution?.EMERGENCY || 0} Emergency · {analytics?.priority_distribution?.URGENT || 0} Urgent
           </p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-          <div className="flex items-center justify-between text-[10px] font-bold text-emerald-700 uppercase tracking-wider">
+        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs">
+          <div className="flex items-center justify-between text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
             <span>Projected Reclaim ROI</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-emerald-700 mt-1">
+          <p className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
             PKR {((analytics?.financial_roi?.projected_net_savings_pkr || 0) / 1000000).toFixed(2)}M
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Net savings vs new valves</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Net savings vs new valves</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-          <div className="flex items-center justify-between text-[10px] font-bold text-amber-700 uppercase tracking-wider">
+        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs">
+          <div className="flex items-center justify-between text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
             <span>Condemn / Scrap Flags</span>
             <ShieldAlert className="w-4 h-4 text-amber-500" />
           </div>
-          <p className="text-2xl font-bold text-amber-700 mt-1">{analytics?.condemn_flagged_count || 0}</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Wall loss &ge;25% or ROI &gt;65%</p>
+          <p className="text-2xl font-bold text-amber-700 dark:text-amber-400 mt-1 tabular-nums">{analytics?.condemn_flagged_count || 0}</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Wall loss &ge;25% or ROI &gt;65%</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between text-[10px] font-bold text-indigo-700 uppercase tracking-wider">
+        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs col-span-2 lg:col-span-1">
+          <div className="flex items-center justify-between text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
             <span>ASME Hydro Pass Rate</span>
             <Gauge className="w-4 h-4 text-indigo-500" />
           </div>
-          <p className="text-2xl font-bold text-indigo-700 mt-1">{analytics?.hydro_compliance?.pass_rate_pct ?? 100}%</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-2xl font-bold text-indigo-700 dark:text-indigo-400 mt-1 tabular-nums">{analytics?.hydro_compliance?.pass_rate_pct ?? 100}%</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
             {analytics?.hydro_compliance?.passed || 0} Pass / {analytics?.hydro_compliance?.failed || 0} Fail
           </p>
         </div>
       </div>
 
       {/* Mode Switcher Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-border pb-3">
         {[
           { key: "queue", label: "Priority Queue", icon: Cpu },
           { key: "copilot", label: "Engineering Copilot", icon: MessageSquare },
@@ -398,193 +381,38 @@ export default function AutomationControlCenterPage() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key as any)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                 active
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-card text-muted-foreground border border-border hover:bg-muted hover:text-foreground"
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${active ? "text-emerald-400" : "text-slate-400"}`} />
+              <Icon className={`w-3.5 h-3.5 ${active ? "text-emerald-400 dark:text-emerald-600" : "text-muted-foreground"}`} />
               <span>{tab.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* TAB 1: LIVE AUTO-PRIORITIZED QUEUE */}
+      {/* TAB 1: LIVE AUTO-PRIORITIZED QUEUE (Sortable-06 Architecture) */}
       {activeTab === "queue" && (
-        <div className="space-y-3">
+        <div>
           {loading ? (
-            <div className="p-12 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-500">
-              <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-slate-400" />
+            <div className="p-12 bg-card rounded-3xl border border-border text-center text-xs text-muted-foreground">
+              <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-muted-foreground" />
               Evaluating industrial measurement queue...
             </div>
           ) : jobs.length === 0 ? (
-            <div className="p-12 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-500">
+            <div className="p-12 bg-card rounded-3xl border border-border text-center text-xs text-muted-foreground">
               No reclamation jobs registered yet. Register a valve with measurements to view priority ranking.
             </div>
           ) : (
-            jobs.map((job, idx) => {
-              let recOps: string[] = [];
-              try {
-                if (job.ai_recommended_operations) recOps = JSON.parse(job.ai_recommended_operations);
-              } catch {
-                recOps = [];
-              }
-              return (
-                <div
-                  key={job.id}
-                  className={`bg-white rounded-xl border p-4 sm:p-5 shadow-2xs transition hover:border-slate-300 ${
-                    job.ai_condemn_recommended ? "border-amber-300 bg-amber-50/20" : "border-slate-200/90"
-                  }`}
-                >
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3.5 min-w-0">
-                      {/* Rank Pill & Score Gauge */}
-                      <div className="flex flex-col items-center shrink-0 gap-1">
-                        <span className="text-[10px] font-mono font-bold text-slate-400">
-                          QUEUE #{job.queue_rank || idx + 1}
-                        </span>
-                        <div
-                          className={`w-14 h-14 rounded-xl border flex flex-col items-center justify-center font-mono ${scoreColorClass(
-                            job.ai_priority_score || 0
-                          )}`}
-                        >
-                          <span className="text-lg font-extrabold leading-none">
-                            {Math.round(job.ai_priority_score || 0)}
-                          </span>
-                          <span className="text-[9px] font-semibold opacity-75">/100</span>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/jobs/${job.id}`}
-                            className="font-mono text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
-                          >
-                            <span>{job.tracking_id}</span>
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </Link>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${priorityBadgeClass(
-                              job.priority
-                            )}`}
-                          >
-                            {job.priority}
-                          </span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
-                            {job.status?.replace(/_/g, " ")}
-                          </span>
-                          {job.ai_condemn_recommended && (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-white">
-                              SCRAP / CONDEMN FLAG
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="text-sm font-bold text-slate-900">{job.valve_description}</h3>
-
-                        <p className="text-xs text-slate-600 leading-relaxed">
-                          {job.ai_priority_reasoning || "Evaluated via FFC Engineering Matrix"}
-                        </p>
-
-                        {/* Measurements & Specs Pills */}
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] font-mono">
-                          <span className="px-2 py-0.5 bg-slate-100 rounded text-slate-700">
-                            {job.plant_name || job.source} {job.department_name ? `· ${job.department_name}` : ""}
-                          </span>
-                          <span className="px-2 py-0.5 bg-slate-100 rounded text-slate-700">
-                            {job.size || '4"'} {job.pressure_rating || "300#"}
-                          </span>
-                          {job.wall_thickness_loss_pct != null && (
-                            <span
-                              className={`px-2 py-0.5 rounded font-bold ${
-                                job.wall_thickness_loss_pct >= 25
-                                  ? "bg-rose-100 text-rose-800"
-                                  : "bg-sky-50 text-sky-800"
-                              }`}
-                            >
-                              Wall Loss: {job.wall_thickness_loss_pct}%
-                            </span>
-                          )}
-                          {job.seat_pitting_depth_mm != null && (
-                            <span className="px-2 py-0.5 bg-amber-50 text-amber-800 rounded font-bold">
-                              Seat Pitting: {job.seat_pitting_depth_mm}mm
-                            </span>
-                          )}
-                          {job.stem_runout_mm != null && (
-                            <span className="px-2 py-0.5 bg-purple-50 text-purple-800 rounded font-bold">
-                              Stem Runout: {job.stem_runout_mm}mm
-                            </span>
-                          )}
-                          {job.leakage_severity && job.leakage_severity !== "NONE" && (
-                            <span className="px-2 py-0.5 bg-rose-50 text-rose-800 rounded font-bold">
-                              Leak: {job.leakage_severity}
-                            </span>
-                          )}
-                          {job.ai_estimated_hours && (
-                            <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 rounded">
-                              Est: {job.ai_estimated_hours} hrs
-                            </span>
-                          )}
-                        </div>
-
-                        {recOps.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1 pt-1">
-                            <span className="text-[10px] text-slate-400 font-semibold mr-1">AI Scope:</span>
-                            {recOps.slice(0, 4).map((op) => (
-                              <span
-                                key={op}
-                                className="px-1.5 py-0.5 bg-emerald-50/70 border border-emerald-200/70 text-emerald-900 rounded text-[10px]"
-                              >
-                                {op}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Right Action Controls */}
-                    <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between gap-2 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100">
-                      <div className="text-left lg:text-right">
-                        <p className="text-[10px] text-slate-400 uppercase font-semibold">Assigned Technician</p>
-                        <p className="text-xs font-bold text-slate-800">
-                          {job.technician_name || "Unassigned"}
-                        </p>
-                        {job.ai_new_valve_cost && job.ai_estimated_repair_cost && (
-                          <p className="text-[10px] text-emerald-700 font-mono mt-0.5">
-                            Est. Repair PKR {Math.round(job.ai_estimated_repair_cost).toLocaleString()}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleAutoAssignOne(job.id)}
-                          disabled={busyId === `assign_${job.id}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-semibold transition disabled:opacity-50"
-                        >
-                          <UserCheck className="w-3 h-3 text-emerald-400" />
-                          <span>{busyId === `assign_${job.id}` ? "..." : "Auto-Assign"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAutoPartsOne(job.id)}
-                          disabled={busyId === `parts_${job.id}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-[11px] font-semibold transition disabled:opacity-50"
-                        >
-                          <PackagePlus className="w-3 h-3" />
-                          <span>{busyId === `parts_${job.id}` ? "..." : "AI Parts"}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
+            <ReclamationPriorityQueue
+              jobs={jobs}
+              busyId={busyId}
+              onAutoAssign={handleAutoAssignOne}
+              onAutoParts={handleAutoPartsOne}
+            />
           )}
         </div>
       )}
