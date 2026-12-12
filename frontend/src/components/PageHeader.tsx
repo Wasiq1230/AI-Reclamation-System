@@ -16,16 +16,16 @@ export function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-200/80">
+    <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-border">
       <div className="space-y-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-tight">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground leading-tight">
             {title}
           </h1>
           {badge && <div className="shrink-0">{badge}</div>}
         </div>
         {description && (
-          <p className="text-xs sm:text-sm text-slate-500 max-w-3xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-3xl leading-relaxed">
             {description}
           </p>
         )}

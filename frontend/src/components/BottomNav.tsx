@@ -29,7 +29,7 @@ export default function BottomNav() {
     <>
       <nav
         aria-label="Mobile Navigation"
-        className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200/90 shadow-lg px-2 pb-safe"
+        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background border-t border-border shadow-lg px-2 pb-safe"
       >
         <div className="flex items-center justify-around h-16 max-w-lg mx-auto">
           {navItems.map((item) => {

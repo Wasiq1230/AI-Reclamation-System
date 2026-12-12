@@ -20,7 +20,9 @@ import {
   X,
   Wrench,
   Clock,
-  Layers
+  Layers,
+  Aperture,
+  Cpu
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { registerCloseHandler } from "@/lib/modalRegistry";
@@ -32,7 +34,9 @@ interface GlobalSearchModalProps {
 
 const navigationLinks = [
   { label: "Dashboard", href: "/", category: "Navigation", icon: Layers, keywords: "home overview metrics" },
+  { label: "Priority & Copilot", href: "/automation", category: "Navigation", icon: Cpu, keywords: "ai queue triage copilot roi" },
   { label: "Register Reclamation", href: "/jobs/new", category: "Actions", icon: FilePlus2, keywords: "new create valve entry emergency" },
+  { label: "AI Valve Scanner", href: "/valve-scanner", category: "Actions", icon: Aperture, keywords: "opencv live camera valve ocr nameplate" },
   { label: "Certificate Scanner", href: "/jobs/scan", category: "Actions", icon: ScanLine, keywords: "ocr camera scan extract certificate" },
   { label: "Valve Photos Gallery", href: "/photos", category: "Navigation", icon: Camera, keywords: "images before after camera visual evidence" },
   { label: "Master Register", href: "/jobs", category: "Navigation", icon: TableProperties, keywords: "jobs all list valves" },
@@ -123,20 +127,21 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div
-        className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[80vh]"
+        className="w-full max-w-2xl bg-card text-card-foreground rounded-2xl shadow-2xl border border-border overflow-hidden flex flex-col max-h-[80vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100 bg-slate-50/50">
-          <Search className="w-5 h-5 text-slate-400 shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border bg-muted/50">
+          <Search className="w-5 h-5 text-muted-foreground shrink-0" />
           <input
             ref={inputRef}
-            type="text"
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"
+            placeholder="Search jobs, certificates, or pages..."
             aria-label="Type a command, tracking ID, or certificate number"
-            className="w-full text-sm bg-transparent border-0 focus:outline-none text-slate-900"
+            className="w-full text-sm bg-transparent border-0 focus:outline-none text-foreground"
           />
           {query ? (
             <button
