@@ -7,6 +7,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.pytest_cache/
+.pytest_cache/
 .coverage
 htmlcov/
 
@@ -20,9 +21,13 @@ backend/storage/documents/*
 !backend/storage/documents/.gitkeep
 backend/storage/photos/*
 !backend/storage/photos/.gitkeep
+backend/storage/scans/*
+!backend/storage/scans/.gitkeep
 
 # Environment Secrets
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 *.pem
@@ -63,6 +68,8 @@ find_grid.py
 !frontend/public/*.png
 !frontend/public/*.jpg
 !frontend/public/*.svg
+!docs/screenshots/*.png
+!docs/screenshots/*.jpg
 
 # Android & Binaries
 *.apk
